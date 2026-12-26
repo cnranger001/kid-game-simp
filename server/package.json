@@ -1,0 +1,14 @@
+{
+  "name": "enterprise-data-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "企业级数据中台：SQLite 服务端数据库 + 全量数据下载（零第三方依赖）",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --experimental-sqlite server.js",
+    "dev": "node --experimental-sqlite server.js"
+  }
+}

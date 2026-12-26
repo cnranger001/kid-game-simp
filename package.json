@@ -1,0 +1,12 @@
+{
+  "name": "kid-game-simp-online",
+  "version": "2.0.0",
+  "private": true,
+  "description": "认字大冒险 · 识字闯关（在线版）：前端 + 后端 /api/state（node:sqlite 持久化学习数据）。零第三方依赖。",
+  "main": "server/game-server.js",
+  "engines": { "node": ">=22.5.0" },
+  "scripts": {
+    "start": "node --experimental-sqlite server/game-server.js",
+    "dev": "node --experimental-sqlite server/game-server.js"
+  }
+}

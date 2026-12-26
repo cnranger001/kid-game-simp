@@ -1,0 +1,23 @@
+# ===== Secrets / local credentials (NEVER commit) =====
+.env
+.env.*
+*.env
+!.env.example
+server/.env.local
+
+# ===== Local databases & study data =====
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+server/data/
+
+# ===== Generated / backup artifacts =====
+_gen/
+*.bak_*
+*.bak
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+*.swp

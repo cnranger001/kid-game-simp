@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>企业数据中台</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">ED</div>
+      <div class="brand-txt">
+        <b>企业数据中台</b>
+        <span>Enterprise Data Hub</span>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <a class="nav-item" data-route="dashboard"><i>📊</i>数据概览</a>
+      <a class="nav-item" data-route="tables"><i>🗂️</i>数据表</a>
+      <a class="nav-item" data-route="download"><i>⬇️</i>数据下载</a>
+      <a class="nav-item" data-route="console"><i>💻</i>SQL 控制台</a>
+      <a class="nav-item" data-route="logs"><i>📜</i>操作日志</a>
+      <a class="nav-item" data-route="settings"><i>⚙️</i>系统设置</a>
+    </nav>
+    <div class="side-foot">
+      <div class="db-chip"><span class="dot"></span><span id="db-state">SQLite 已连接</span></div>
+      <div class="db-meta" id="db-meta">—</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">
+        <span id="crumb-main">数据概览</span>
+        <em id="crumb-sub"></em>
+      </div>
+      <div class="top-right">
+        <button class="btn ghost sm" onclick="App.reload()">🔄 刷新</button>
+        <div class="avatar">管</div>
+      </div>
+    </header>
+    <section id="view" class="view"></section>
+  </main>
+</div>
+
+<div class="modal-mask" id="mask">
+  <div class="modal" id="modal">
+    <div class="modal-head"><b id="modal-title">标题</b><span class="modal-x" onclick="UI.closeModal()">✕</span></div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot" id="modal-foot"></div>
+  </div>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
