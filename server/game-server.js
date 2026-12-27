@@ -47,6 +47,17 @@ const putKV = async (k, v, ts) => db.prepare(
   'INSERT INTO kv(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at'
 ).run(k, v, now(ts));
 
+/* 词库资料（Words.RelatedWords / Words.Sentences）统一规范化：
+   多个条目用「、」分隔、去重、去控制字符、限长，避免各入口写出不同格式 */
+function normImp(v){
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'string') throw new Error('相关字 / 相关成语必须是文本');
+  if (v.length > 2000) throw new Error('内容过长（最多 2000 字）');
+  const parts = v.replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .split(/[、,，/;；\s]+/).map(s => s.trim()).filter(Boolean);
+  return [...new Set(parts)].join('、').slice(0, 500);
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -137,8 +148,18 @@ async function initSchema(){
   await db.exec(`CREATE TABLE IF NOT EXISTS Words(
     Id INTEGER PRIMARY KEY, Name TEXT NOT NULL, Alt TEXT DEFAULT '[]',
     RelatedWords TEXT DEFAULT '', Sentences TEXT DEFAULT '', Tags TEXT DEFAULT '',
-    Pinyin TEXT DEFAULT '', Examples TEXT DEFAULT '', Level INTEGER
+    Pinyin TEXT DEFAULT '', Examples TEXT DEFAULT '', Level INTEGER,
+    LastUpdated TEXT
   )`);
+  // 旧库的 Words 表没有 LastUpdated：启动时补列（D1 / 本地 SQLite 都兼容）。
+  // 该列记录这一行最后一次「插入或更新」的 UI 本地时间 YYYY-MM-DD HH:MM:SS。
+  try {
+    const wc = await db.prepare('PRAGMA table_info(Words)').all();
+    if (!wc.some(c => c.name === 'LastUpdated')) {
+      await db.exec('ALTER TABLE Words ADD COLUMN LastUpdated TEXT');
+      console.log('[db] Words 表已补充 LastUpdated 列');
+    }
+  } catch (e) { /* 并发启动 / 已存在列则忽略 */ }
   try { await db.exec('CREATE INDEX IF NOT EXISTS idx_words_name ON Words(Name)'); } catch (e) {}
   await db.exec(`CREATE TABLE IF NOT EXISTS Idioms(
     Id NUMERIC PRIMARY KEY, Word TEXT NOT NULL, Pinyin TEXT DEFAULT '',
@@ -517,26 +538,45 @@ const server = http.createServer(async (req, res) => {
 
     /* 词库资料：Words.RelatedWords（相关字）/ Words.Sentences（相关成语）
      * 这两列现在是 UI「📥 词库资料」区块的唯一内容源，前端不再读内置的 CHAR_IMP 副本。
-     *   GET  → 全量精简清单（3014 行、约 200KB），前端启动时拉取
-     *   PUT  → 编辑某个字的两列，直接写回 D1 Words 表
+     *   GET  → 全量精简清单（含 LastUpdated），前端启动时拉取
+     *   POST → 新增一个字（INSERT 时写 LastUpdated）
+     *   PUT  → 编辑某个字的两列（UPDATE 时写 LastUpdated），直接写回 D1 Words 表
+     * LastUpdated 一律用 UI 本地时间（优先 clientTime，回退服务端本地墙钟），
+     * 记录这一行最后一次插入 / 更新的时刻。
      */
     if (p === '/api/words/imp' && req.method === 'GET') {
-      const rows = await db.prepare('SELECT Id, Name, RelatedWords, Sentences FROM Words ORDER BY Id').all();
+      const rows = await db.prepare('SELECT Id, Name, RelatedWords, Sentences, LastUpdated FROM Words ORDER BY Id').all();
       return sendJSON(res, 200, { ok: true, table: 'Words', total: rows.length, rows });
+    }
+    if (p === '/api/words/imp' && req.method === 'POST') {
+      return readBody(req).then(async body => {
+        if (!body || typeof body !== 'object') throw new Error('参数必须是对象');
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        if (!name) throw new Error('缺少字（name）');
+        if (name.length > 8) throw new Error('字太长（最多 8 字）');
+        const rw = normImp(body.relatedWords) || '', se = normImp(body.sentences) || '';
+        const dup = await db.prepare('SELECT Id FROM Words WHERE Name=?').get(name);
+        if (dup) throw new Error('词库里已经有这个字（Id ' + dup.Id + '）');
+        let id;
+        if (body.id !== undefined && body.id !== null && body.id !== '') {
+          id = Number(body.id);
+          if (!Number.isInteger(id) || id <= 0) throw new Error('id 必须是正整数');
+          if (await db.prepare('SELECT Id FROM Words WHERE Id=?').get(id)) throw new Error('id 已存在');
+        } else {
+          const mx = await db.prepare('SELECT COALESCE(MAX(Id), 0) AS m FROM Words').get();
+          id = (mx && mx.m ? Number(mx.m) : 0) + 1;
+        }
+        const stamp = now(body.clientTime);
+        await db.prepare('INSERT INTO Words(Id, Name, RelatedWords, Sentences, LastUpdated) VALUES(?,?,?,?,?)')
+          .run(id, name, rw, se, stamp);
+        await putKV('words_imp_updated_at', stamp, body.clientTime);
+        return sendJSON(res, 200, { ok: true, row: { Id:id, Name:name, RelatedWords:rw, Sentences:se, LastUpdated:stamp } });
+      }).catch(e => sendJSON(res, 400, { ok: false, error: e && e.message ? e.message : String(e) }));
     }
     if (p === '/api/words/imp' && req.method === 'PUT') {
       return readBody(req).then(async body => {
         if (!body || typeof body !== 'object') throw new Error('参数必须是对象');
-        // 统一规范成「、」分隔且去重的串，避免前端各入口写出不同格式
-        const norm = v => {
-          if (v === undefined || v === null) return undefined;
-          if (typeof v !== 'string') throw new Error('相关字 / 相关成语必须是文本');
-          if (v.length > 2000) throw new Error('内容过长（最多 2000 字）');
-          const parts = v.replace(/[\u0000-\u001f\u007f]/g, ' ')
-            .split(/[、,，/;；\s]+/).map(s => s.trim()).filter(Boolean);
-          return [...new Set(parts)].join('、').slice(0, 500);
-        };
-        const rw = norm(body.relatedWords), se = norm(body.sentences);
+        const rw = normImp(body.relatedWords), se = normImp(body.sentences);
         if (rw === undefined && se === undefined) throw new Error('没有要修改的内容');
         let row;
         if (body.id !== undefined && body.id !== null && body.id !== '') {
@@ -549,10 +589,12 @@ const server = http.createServer(async (req, res) => {
         if (!row) throw new Error('词库里没有这个字');
         const nrw = rw === undefined ? (row.RelatedWords || '') : rw;
         const nse = se === undefined ? (row.Sentences || '') : se;
-        const out = { Id: row.Id, Name: row.Name, RelatedWords: nrw, Sentences: nse };
-        await db.prepare('UPDATE Words SET RelatedWords=?, Sentences=? WHERE Id=?').run(nrw, nse, row.Id);
+        const stamp = now(body.clientTime);
+        const out = { Id: row.Id, Name: row.Name, RelatedWords: nrw, Sentences: nse, LastUpdated: stamp };
+        await db.prepare('UPDATE Words SET RelatedWords=?, Sentences=?, LastUpdated=? WHERE Id=?')
+          .run(nrw, nse, stamp, row.Id);
         // 记一份修改戳（value 与 updated_at 都用 UI 本地时间），便于排查最近一次改动
-        await putKV('words_imp_updated_at', now(body.clientTime), body.clientTime);
+        await putKV('words_imp_updated_at', stamp, body.clientTime);
         return sendJSON(res, 200, { ok: true, row: out });
       }).catch(e => sendJSON(res, 400, { ok: false, error: e && e.message ? e.message : String(e) }));
     }

@@ -11532,7 +11532,8 @@ function impTagChars(id){
   return Object.keys(IMP_TAG_OF).filter(c=> IMP_TAG_OF[c].indexOf(id) >= 0 && !sysTagOff(id, c));
 }
 /* ---------------- 📥 词库资料：数据库为唯一内容源 ----------------
-   WORD_IMP = { 字: {id, xg, idy} }，来自 GET /api/words/imp
+   WORD_IMP = { 字: {id, xg, idy, ts} }，来自 GET /api/words/imp
+                                  ts = Words.LastUpdated（UI 本地时间）
    优先级：启动时拉取 DB 全量 > localStorage 里的上次 DB 快照 > 内置 CHAR_IMP（离线保底）。
    编辑走 PUT /api/words/imp，直接写回 Words.RelatedWords / Words.Sentences。 */
 const WORD_IMP_KEY = 'chineseSimpGame_wordImp_v1';
@@ -11544,7 +11545,8 @@ function __wordsApi(){
 function wordImpRow(r){
   return { id: r.Id == null ? 0 : r.Id,
            xg: String(r.RelatedWords == null ? '' : r.RelatedWords),
-           idy: String(r.Sentences == null ? '' : r.Sentences) };
+           idy: String(r.Sentences == null ? '' : r.Sentences),
+           ts: String(r.LastUpdated == null ? '' : r.LastUpdated) };
 }
 function wordImpCacheSave(){
   if(!WORD_IMP_READY) return;
@@ -11580,12 +11582,12 @@ function wordImpOf(c){
   const d = WORD_IMP_READY ? WORD_IMP[c] : null;
   if(d) return d;
   const f = (typeof CHAR_IMP !== 'undefined') ? CHAR_IMP[c] : null;
-  return f ? { id:f.id, xg:f.xg || '', idy:f.idy || '' } : null;
+  return f ? { id:f.id, xg:f.xg || '', idy:f.idy || '', ts:'' } : null;
 }
 // 编辑成功后并入 DB 快照（首次拿到 DB 数据时，先用内置底稿补齐其余字）
 function wordImpSetLocal(c, r){
   if(!WORD_IMP_READY){
-    Object.keys(CHAR_IMP).forEach(k=>{ WORD_IMP[k] = { id:CHAR_IMP[k].id, xg:CHAR_IMP[k].xg||'', idy:CHAR_IMP[k].idy||'' }; });
+    Object.keys(CHAR_IMP).forEach(k=>{ WORD_IMP[k] = { id:CHAR_IMP[k].id, xg:CHAR_IMP[k].xg||'', idy:CHAR_IMP[k].idy||'', ts:'' }; });
     WORD_IMP_READY = true;
   }
   WORD_IMP[c] = wordImpRow(r);
@@ -11639,6 +11641,7 @@ function __editWordImpForm(c, onlySentence){
     '<div style="font-size:11px;color:var(--sub);line-height:1.6">✏️ ' +
       (onlySentence ? '保存后直接写入数据库 Words.Sentences，学习模式的「例句」立即更新；清空即删除该行内容。'
                     : '保存后直接写入数据库 Words 表，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。') +
+      (d.ts ? '<br>🕒 最后更新：' + escapeHtml(d.ts) + '（Words.LastUpdated，UI 本地时间）' : '') +
     '</div>';
   const m = $('wim-mask'); m.classList.add('show');
   const yes = $('wim-yes'), no = $('wim-no');
@@ -14070,18 +14073,19 @@ const DH_TABLES = [
   },
   {
     id: 'word_imp', name: '词库资料', icon: '📥', group: '字库与标签', ro: false,
-    desc: '数据库 Words 表的 RelatedWords（相关字）与 Sentences（相关成语）；双击单元格即可改，改动直接写回数据库。',
+    desc: '数据库 Words 表的 RelatedWords（相关字）与 Sentences（相关成语）；双击单元格即可改，改动直接写回数据库。「最后更新」= Words.LastUpdated（UI 本地时间，插入或更新时自动记录）。',
     cols: [{ k: 'char', label: '字', edit: false }, { k: 'pinyin', label: '拼音', edit: false }, { k: 'word_id', label: '词库ID', edit: false },
-           { k: 'xg', label: '相关字', edit: true }, { k: 'idy', label: '相关成语', edit: true }],
+           { k: 'xg', label: '相关字', edit: true }, { k: 'idy', label: '相关成语', edit: true },
+           { k: 'ts', label: '最后更新', edit: false }],
     load: () => (WORD_IMP_READY ? Object.keys(WORD_IMP) : Object.keys(CHAR_IMP)).map(c => {
       const d = wordImpOf(c) || {};
-      return { _k: c, char: c, pinyin: dhPy(c), word_id: d.id || 0, xg: d.xg || '', idy: d.idy || '' };
+      return { _k: c, char: c, pinyin: dhPy(c), word_id: d.id || 0, xg: d.xg || '', idy: d.idy || '', ts: d.ts || '' };
     }),
     update: (row, k, v) => {
       if(k !== 'xg' && k !== 'idy') return '该列不支持修改';
       const d = wordImpOf(row._k) || {};
       const nxg = k === 'xg' ? v : (d.xg || ''), nidy = k === 'idy' ? v : (d.idy || '');
-      wordImpSetLocal(row._k, { Id:d.id || 0, Name:row._k, RelatedWords:nxg, Sentences:nidy });
+      wordImpSetLocal(row._k, { Id:d.id || 0, Name:row._k, RelatedWords:nxg, Sentences:nidy, LastUpdated: localNowStr() });
       wordImpSave(row._k, nxg, nidy);   // 异步写库，成功/失败自己 toast 并以 DB 结果为准
       return '';
     }
