@@ -733,22 +733,19 @@ body.dh-open{overflow:hidden}
   <div class="av-sub" id="av-info"></div>
   <div class="btn-row">
     <button class="btn ghost small" onclick="closeAvatarMenu();goPage('login')">🔄 换个人玩</button>
-    <button class="btn ghost small" onclick="closeAvatarMenu();needParent(()=>goPage('students'))">👥 学生管理</button>
+    <button class="btn ghost small" onclick="closeAvatarMenu();goPage('students')">👥 学生管理</button>
   </div>
   <div class="btn-row">
-    <button class="btn ghost small" onclick="closeAvatarMenu();needParent(()=>goPage('parent'))">📊 学习报告</button>
+    <button class="btn ghost small" onclick="closeAvatarMenu();goPage('parent')">📊 学习报告</button>
     <button class="btn ghost small" onclick="closeAvatarMenu();goPage('tags')">🏷️ 标签管理</button>
   </div>
   <div class="btn-row">
     <button class="btn ghost small" onclick="closeAvatarMenu();openDataHub()">🗄️ 数据中心</button>
   </div>
-  <div class="btn-row" id="av-lock-row" style="display:none">
-    <button class="btn ghost small" style="color:#C7443F" onclick="closeAvatarMenu();lockParent()">🔒 锁定家长</button>
-  </div>
 </div>
 <div id="av-mask" style="display:none;position:fixed;inset:0;z-index:44" onclick="closeAvatarMenu()"></div>
 
-<!-- 登录页：先选身份（小朋友直接点自己的头像；家长需要密码） -->
+<!-- 登录页：先选身份（小朋友点自己的头像直接进；家长入口无需密码） -->
 <div id="page-login" class="page">
   <header>
     <h1>认字大冒险</h1>
@@ -759,20 +756,15 @@ body.dh-open{overflow:hidden}
     <div id="login-empty" style="display:none;text-align:center;color:var(--sub);padding:18px 0">还没有小朋友，点下面的按钮添加</div>
     <div class="btn-row">
       <button class="btn ghost" onclick="loginAddStudent()">➕ 添加小朋友</button>
-      <button class="btn sec" onclick="askParent()">👨‍👩‍👧 家长</button>
+      <button class="btn sec" onclick="goPage('parent')">👨‍👩‍👧 家长设置</button>
     </div>
   </div>
-  <div class="card" id="login-parent-ops" style="display:none">
-    <h3 style="margin-bottom:8px;color:var(--primary);font-size:16px">🔓 家长模式已开启</h3>
+  <div class="card" id="login-parent-ops">
+    <h3 style="margin-bottom:8px;color:var(--primary);font-size:16px">🔧 家长快捷入口</h3>
     <div class="btn-row">
       <button class="btn ghost small" onclick="goPage('students')">👥 学生管理</button>
       <button class="btn ghost small" onclick="goPage('tags')">🏷️ 标签管理</button>
       <button class="btn ghost small" onclick="goPage('parent')">📊 学习报告</button>
-    </div>
-    <div class="btn-row">
-      <button class="btn ghost small" onclick="changePw()">🔑 修改密码</button>
-      <button class="btn ghost small" onclick="clearPw()">🚫 取消密码</button>
-      <button class="btn ghost small" onclick="lockParent()" style="color:#C7443F">🔒 锁定</button>
     </div>
   </div>
 </div>
@@ -787,7 +779,7 @@ body.dh-open{overflow:hidden}
 
   <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:-4px 0 14px">
     <button class="btn ghost small" onclick="goPage('login')">🔄 换个人玩</button>
-    <button class="btn ghost small" id="btn-lock" onclick="toggleParentLock()">👨‍👩‍👧 家长</button>
+    <button class="btn ghost small" onclick="goPage('parent')">⚙️ 家长设置</button>
   </div>
 
   <div class="card" data-page-node-id="Vywzjmjs4OdTIV32p3ioCp">
@@ -841,11 +833,11 @@ body.dh-open{overflow:hidden}
         <div class="d">搜汉字 / 拼音，改标签和例句</div>
       </div>
     </a>
-    <a onclick="needParent(()=>goPage('students'))" data-page-node-id="P39vphx9qIp5Nh1dEmBM2j">
+    <a onclick="goPage('students')" data-page-node-id="P39vphx9qIp5Nh1dEmBM2j">
       <div class="ico" data-page-node-id="VU8FpCYQZHqm1pFZjqV5sa">👥</div>
       <div data-page-node-id="iNeLvLee4M5kioAdaMrbdS">
         <div class="t" data-page-node-id="4DGYcK6c3iJCzGu50E9ytI">学生管理</div>
-        <div class="d" data-page-node-id="JhA15dgpManbgfPMh6uYhz">添加 / 切换学生档案（需家长密码）</div>
+        <div class="d" data-page-node-id="JhA15dgpManbgfPMh6uYhz">添加 / 切换学生档案</div>
       </div>
     </a>
     <a onclick="goPage('taglearn')">
@@ -862,11 +854,11 @@ body.dh-open{overflow:hidden}
         <div class="d">多音字标注、自定义标签，随时可进</div>
       </div>
     </a>
-    <a onclick="needParent(()=>goPage('parent'))" data-page-node-id="WlnbzMtOADovHbG6r5ditx">
+    <a onclick="goPage('parent')" data-page-node-id="WlnbzMtOADovHbG6r5ditx">
       <div class="ico" data-page-node-id="Ve4xKK4iRSuLQHPUA8Chvq">⚙️</div>
       <div data-page-node-id="ATsOB5d1Hyzro4aJcS1L5b">
         <div class="t" data-page-node-id="n2778DPPLOmQPDWdoCKXlB">家长设置</div>
-        <div class="d" data-page-node-id="SnZsOVKnO8zX4qNthb0Pg2">进度、统计、导出（需家长密码）</div>
+        <div class="d" data-page-node-id="SnZsOVKnO8zX4qNthb0Pg2">进度、统计、导出</div>
       </div>
     </a>
   </div>
@@ -1261,7 +1253,7 @@ body.dh-open{overflow:hidden}
   </div>
 </div>
 
-<!-- 按标签学习（孩子直接用，不需要家长密码） -->
+<!-- 按标签学习（孩子直接用） -->
 <div id="page-taglearn" class="page" style="display:none">
   <header>
     <h1>🎯 按标签学习</h1>
@@ -1318,7 +1310,7 @@ body.dh-open{overflow:hidden}
 
   <div class="card">
     <h3 style="margin-bottom:8px;color:var(--primary);font-size:16px">▶️ 按标签学习</h3>
-    <div style="font-size:12px;color:var(--sub);margin-bottom:8px">去「按标签学习」页面选标签来练习（不需要家长密码）</div>
+    <div style="font-size:12px;color:var(--sub);margin-bottom:8px">去「按标签学习」页面选标签来练习</div>
     <div class="btn-row">
       <button class="btn" onclick="goPage('taglearn')">▶️ 去练习</button>
       <button class="btn ghost" onclick="goPage('mistakes')">📕 错题本</button>
@@ -1362,6 +1354,17 @@ body.dh-open{overflow:hidden}
     </div>
   </div>
 </div>
+<!-- 词库资料编辑模态：写回数据库 Words.RelatedWords / Words.Sentences -->
+<div class="confirm-mask" id="wim-mask">
+  <div class="jim-card" style="width:420px">
+    <div class="jim-title" id="wim-title">📥 词库资料</div>
+    <div class="jim-body" id="wim-body"></div>
+    <div class="jim-btns">
+      <button class="btn ghost" id="wim-no">取消</button>
+      <button class="btn" id="wim-yes">保存</button>
+    </div>
+  </div>
+</div>
 <!-- 学生表单放在页面层，任何页面（含登录页）都能打开 -->
 <div class="card page" id="student-form" style="display:none" data-page-node-id="nQJ9cC2IRdJmARFLZGQ309">
   <h3 id="sf-title" style="margin-bottom:12px;color:var(--primary);font-size:16px">➕ 添加学生</h3>
@@ -1388,7 +1391,7 @@ body.dh-open{overflow:hidden}
 
 <div class="toast" id="toast" data-page-node-id="ET4qDR0kzlU9tetExCCEjN"></div>
 
-<!-- 输入弹窗（家长密码等，原生 prompt 在 iframe 里会被拦截） -->
+<!-- 输入弹窗（原生 prompt 在 iframe 里会被拦截） -->
 <div class="confirm-mask" id="prompt-mask">
   <div class="confirm-card" style="min-width:260px">
     <div class="confirm-msg" id="prompt-title"></div>
@@ -5051,6 +5054,14 @@ function lastStudentId(){ return _lastStudentMem; }
 let CLOUD = 0;                    // 0 未知/本地；1 后端为准（不写本地）；2 后端不可用→本地
 let _cloudTimer = null;
 let _cloudBusy = false, _cloudQueued = false;
+/* 统一取「浏览器本地时间」字符串 YYYY-MM-DD HH:MM:SS。
+   注意：toISOString() 永远返回 UTC，写库/展示必须用本函数生成的本地时间。 */
+function localNowStr(d){
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' '
+       + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
 function __cloudUrl(){ return (typeof CLOUD_BASE==='string' && CLOUD_BASE) ? CLOUD_BASE.replace(/\/+$/,'') + '/api/state' : '/api/state'; }
 function __cloudAvailable(){ return typeof fetch === 'function'; }
 // 组装整份存档
@@ -5121,7 +5132,9 @@ function __cloudPush(){
     while(_cloudQueued){
       _cloudQueued = false;
       try{
-        const r = await fetch(__cloudUrl(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(__cloudSnapshot()) });
+        const snap = __cloudSnapshot();
+        snap.clientTime = localNowStr();
+        const r = await fetch(__cloudUrl(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(snap) });
         if(!r.ok) { /* 失败留在本地，下次再推 */ }
       }catch(e){ /* 网络失败静默，等下次保存 */ }
     }
@@ -5276,69 +5289,11 @@ function ageText(birthday){
 }
 /* ============================================================
    登录 / 身份（本地版）
-   · 小朋友：点自己头像直接进，不需要密码
-   · 家长：4-6 位数字密码（存 localStorage，哈希后保存）才能进
-     学生管理 / 学习报告（标签管理任何小朋友都能直接进）
+   · 小朋友：点自己头像直接进
+   · 学生管理 / 学习报告 / 家长设置 / 数据中心：所有人都能直接进，无需密码
    说明：真正的「微信登录」需要认证服务号或开放平台网站应用 + 备案域名 +
    后端服务，纯静态页面无法接入；这里是等价的本地身份方案。
 ============================================================ */
-const PW_KEY = 'chineseSimpGame_parentpw_v1';
-let parentMode = false;
-function pwHash(s){ let h = 5381; for(let i=0;i<s.length;i++) h = ((h*33) ^ s.charCodeAt(i)) >>> 0; return 'w' + h.toString(36); }
-function pwSaved(){ try{ return !!localStorage.getItem(PW_KEY); }catch(e){ return false; } }
-function pwCheck(v){ try{ return localStorage.getItem(PW_KEY) === pwHash(v); }catch(e){ return false; } }
-const PW_RULE = v=> /^\d{4,6}$/.test(v) ? '' : '请输入 4-6 位数字';
-
-function askParent(after){
-  if(parentMode){ after ? after() : goPage('parent'); return; }
-  if(!pwSaved()){
-    uiPrompt({ title:'首次使用：设置家长密码', placeholder:'4-6 位数字', type:'tel', max:6,
-      okText:'设置并进入', check:PW_RULE }, v=>{
-      try{ localStorage.setItem(PW_KEY, pwHash(v)); }catch(e){}
-      parentMode = true;
-      renderLogin(); updateLockBtn();
-      toast('家长密码已设置');
-      after ? after() : goPage('parent');
-    });
-    return;
-  }
-  uiPrompt({ title:'👨‍👩‍👧 请输入家长密码', placeholder:'4-6 位数字', type:'password', max:6 }, v=>{
-    if(!pwCheck(v)){ toast('密码不对，再试一次'); return; }
-    parentMode = true;
-    renderLogin(); updateLockBtn();
-    after ? after() : goPage('parent');
-  });
-}
-// 进入家长区域前先验证（已解锁则直接进）
-function needParent(cb){ parentMode ? cb() : askParent(cb); }
-function lockParent(){
-  parentMode = false;
-  updateLockBtn(); renderLogin();
-  toast('已锁定家长模式');
-}
-function toggleParentLock(){ parentMode ? lockParent() : askParent(()=>goPage('parent')); }
-function updateLockBtn(){
-  const b = $('btn-lock'); if(!b) return;
-  b.textContent = parentMode ? '🔓 家长模式 · 锁定' : '👨‍👩‍👧 家长';
-}
-function changePw(){
-  if(!pwSaved()){ toast('还没设置密码'); return; }
-  uiPrompt({ title:'先输入当前密码', type:'password', max:6 }, v=>{
-    if(!pwCheck(v)){ toast('密码不对'); return; }
-    uiPrompt({ title:'设置新密码', placeholder:'4-6 位数字', type:'tel', max:6, okText:'保存', check:PW_RULE }, nv=>{
-      try{ localStorage.setItem(PW_KEY, pwHash(nv)); }catch(e){}
-      toast('密码已更新');
-    });
-  });
-}
-function clearPw(){
-  if(!pwSaved()){ toast('还没设置密码'); return; }
-  uiConfirm('取消家长密码？之后任何人都能进家长页', ()=>{
-    try{ localStorage.removeItem(PW_KEY); }catch(e){}
-    parentMode = true; renderLogin(); updateLockBtn();
-    toast('已取消密码');
-  }, '取消密码');
-}
 
 /* ---- 登录页 ---- */
 function renderLogin(){
@@ -5360,8 +5315,6 @@ function renderLogin(){
   }
   const empty = $('login-empty');
   if(empty) empty.style.display = root.students.length ? 'none' : 'block';
-  const ops = $('login-parent-ops');
-  if(ops) ops.style.display = parentMode ? 'block' : 'none';
 }
 function loginAs(id){
   const s = root.students.find(x=> x.id === id);
@@ -5369,14 +5322,14 @@ function loginAs(id){
   root.activeId = id;              // 无论是否已处于该学生，都落盘，保证下次能记住
   state = curState();
   saveRoot();
-  renderStudentBar(); renderHomeLevels(); updateLockBtn();
+  renderStudentBar(); renderHomeLevels();
   rememberLastStudent(id);
   goPage('home');
   toast('你好，' + (s.name||'小朋友') + '！');
 }
 function loginAddStudent(){
-  if(!root.students.length){ openStudentForm(null); return; }   // 一个都没有时直接用，不用密码
-  needParent(()=>{ goPage('students'); openStudentForm(null); });
+  if(!root.students.length){ openStudentForm(null); return; }
+  goPage('students'); openStudentForm(null);
 }
 
 function genderEmoji(g){ return g==='F' ? '👧' : '👦'; }
@@ -5399,8 +5352,6 @@ function renderStudentBar(){
   if(ai) ai.textContent = info;
   const tba = $('tb-avatar');
   if(tba) tba.onclick = stu ? toggleAvatarMenu : ()=> loginAddStudent();
-  const lr = $('av-lock-row');
-  if(lr) lr.style.display = (typeof parentMode!=='undefined' && parentMode) ? 'flex' : 'none';
 }
 /* 右上角头像菜单 */
 function toggleAvatarMenu(){
@@ -10679,7 +10630,6 @@ function editIdiom(id){
     no.onclick = close;
     m.onclick = function(ev){ if(ev.target === m) close(); };
   };
-  if(typeof parentMode === 'undefined' || !parentMode){ needParent(doIt); return; }
   doIt();
 }
 function idmRenderPick(){
@@ -11560,7 +11510,9 @@ function storyCopyFallback(t, okCb){
 
 /* ============================================================
    字导入资料展示（CHAR_IMP / SENT_IMP / 导入标签）
-   数据由 Supabase Table.xlsx 导入，内置在词库里；用户改动仍走原有覆盖层
+   数据由 Supabase Table.xlsx 导入；例句 / 标签仍用内置副本，
+   而「📥 词库资料」两列改为以数据库为准：
+     Words.RelatedWords → 相关字，Words.Sentences → 相关成语
 ============================================================ */
 // 例句合并：SENT_IMP 追加到 SENTENCES（去重、不覆盖用户已改内容）
 (function(){
@@ -11579,27 +11531,142 @@ const isImpTag = id => /^imp:\d+$/.test(id);
 function impTagChars(id){
   return Object.keys(IMP_TAG_OF).filter(c=> IMP_TAG_OF[c].indexOf(id) >= 0 && !sysTagOff(id, c));
 }
-/* 详情卡里的「导入资料」区块：相关字 + 相关成语 */
-function charImpBlockHTML(c){
-  const d = CHAR_IMP[c]; if(!d) return '';
+/* ---------------- 📥 词库资料：数据库为唯一内容源 ----------------
+   WORD_IMP = { 字: {id, xg, idy} }，来自 GET /api/words/imp
+   优先级：启动时拉取 DB 全量 > localStorage 里的上次 DB 快照 > 内置 CHAR_IMP（离线保底）。
+   编辑走 PUT /api/words/imp，直接写回 Words.RelatedWords / Words.Sentences。 */
+const WORD_IMP_KEY = 'chineseSimpGame_wordImp_v1';
+let WORD_IMP = {};              // DB 快照
+let WORD_IMP_READY = false;     // 是否已有 DB 数据（接口或缓存）
+function __wordsApi(){
+  return (typeof CLOUD_BASE === 'string' && CLOUD_BASE) ? CLOUD_BASE.replace(/\/+$/,'') + '/api/words/imp' : '/api/words/imp';
+}
+function wordImpRow(r){
+  return { id: r.Id == null ? 0 : r.Id,
+           xg: String(r.RelatedWords == null ? '' : r.RelatedWords),
+           idy: String(r.Sentences == null ? '' : r.Sentences) };
+}
+function wordImpCacheSave(){
+  if(!WORD_IMP_READY) return;
+  try{ localStorage.setItem(WORD_IMP_KEY, JSON.stringify({ t: Date.now(), m: WORD_IMP })); }catch(e){}
+}
+function wordImpCacheLoad(){
+  try{
+    const o = JSON.parse(localStorage.getItem(WORD_IMP_KEY) || 'null');
+    if(o && o.m && typeof o.m === 'object' && Object.keys(o.m).length){ WORD_IMP = o.m; WORD_IMP_READY = true; }
+  }catch(e){}
+}
+function applyWordImpRows(rows){
+  if(!Array.isArray(rows)) return false;
+  const m = {};
+  rows.forEach(r=>{ const c = String((r && r.Name) || '').trim(); if(c) m[c] = wordImpRow(r); });
+  if(!Object.keys(m).length) return false;
+  WORD_IMP = m; WORD_IMP_READY = true;
+  wordImpCacheSave();
+  return true;
+}
+// 启动时拉全量精简清单（3014 行 / 约 200KB）；后端不可用则沿用缓存或内置副本
+async function __wordsInit(){
+  if(typeof fetch !== 'function') return false;
+  try{
+    const r = await fetch(__wordsApi(), { cache:'no-store' });
+    if(!r.ok) return false;
+    const j = await r.json();
+    return !!(j && j.ok && applyWordImpRows(j.rows));
+  }catch(e){ return false; }
+}
+// 统一读取口：DB 有这个字就用 DB；没有才回退内置（离线保底）
+function wordImpOf(c){
+  const d = WORD_IMP_READY ? WORD_IMP[c] : null;
+  if(d) return d;
+  const f = (typeof CHAR_IMP !== 'undefined') ? CHAR_IMP[c] : null;
+  return f ? { id:f.id, xg:f.xg || '', idy:f.idy || '' } : null;
+}
+// 编辑成功后并入 DB 快照（首次拿到 DB 数据时，先用内置底稿补齐其余字）
+function wordImpSetLocal(c, r){
+  if(!WORD_IMP_READY){
+    Object.keys(CHAR_IMP).forEach(k=>{ WORD_IMP[k] = { id:CHAR_IMP[k].id, xg:CHAR_IMP[k].xg||'', idy:CHAR_IMP[k].idy||'' }; });
+    WORD_IMP_READY = true;
+  }
+  WORD_IMP[c] = wordImpRow(r);
+  wordImpCacheSave();
+}
+wordImpCacheLoad();
+// HTML 属性里安全嵌入一个 JS 字符串字面量（先生成 JS 串，再统一转义一次）
+function wordImpJs(s){ return JSON.stringify(String(s == null ? '' : s)); }
+// 两列统一渲染成可点 chip：相关字→openChar，相关成语→idmOpen；未收录则朗读
+function wordImpChipsHTML(raw, kind){
+  const arr = jiDedupe(jiList(raw));
+  if(!arr.length) return '';
+  return arr.map(function(s){
+    const js = wordImpJs(s);
+    const known = (kind === 'xg') ? jiIsLibChar(s) : !!IDM_BY_W[s];
+    const fn = known ? ((kind === 'xg' ? 'openChar(' : 'idmOpen(') + js + ')')
+                     : 'event.stopPropagation();playTTS(' + js + ')';
+    const tip = known ? ('点开看「' + s + '」的详情') : '朗读';
+    return '<span class="ji-chip" style="cursor:pointer" title="'+escapeHtml(tip)+'" onclick="'+escapeHtml(fn)+'">'+escapeHtml(s)+'</span>';
+  }).join('');
+}
+/* 详情卡里的「词库资料」区块：相关字 + 相关成语（数据来自 Words 表） */
+function charImpBlockHTML(c, o){
+  const d = wordImpOf(c); if(!d) return '';
   if(!d.xg && !d.idy) return '';
   let h = '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">';
-  h += '<div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:4px">📥 词库资料</div>';
-  if(d.xg) h += jiLine('相关字', d.xg, true);
-  if(d.idy){
-    const chips = d.idy.split('、').filter(Boolean).map(function(w){
-      const known = !!IDM_BY_W[w];
-      const click = known
-        ? 'idmOpen(\''+escapeHtml(w).replace(/'/g,"\\'")+'\')'
-        : 'event.stopPropagation();playTTS(\''+escapeHtml(w).replace(/'/g,"\\'")+'\')';
-      return '<span class="ji-chip"'+(known?' style="cursor:pointer" title="点开看「'+escapeHtml(w)+'」"':'')+click+'>'+escapeHtml(w)+'</span>';
-    }).join('');
-    if(chips) h += '<div class="lc-line" style="align-items:flex-start"><span class="lc-label">相关成语</span>' + chips + '</div>';
-  }
+  h += '<div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:4px" title="数据来自数据库 Words 表的 RelatedWords / Sentences">📥 词库资料' +
+       ((o && o.learn) ? '' : ' <span style="font-size:11px;color:var(--sub);font-weight:400;cursor:pointer" onclick="editWordImp('+escapeHtml(wordImpJs(c))+')">✏️ 改</span>') + '</div>';
+  const cxg = wordImpChipsHTML(d.xg, 'xg');
+  if(cxg) h += '<div class="lc-line" style="align-items:flex-start"><span class="lc-label">相关字</span>' + cxg + '</div>';
+  const cidy = wordImpChipsHTML(d.idy, 'idy');
+  if(cidy) h += '<div class="lc-line" style="align-items:flex-start"><span class="lc-label">相关成语</span>' + cidy + '</div>';
   h += '</div>';
   return h;
 }
 
+
+/* ---------------- 📥 词库资料：前端编辑（直接写回 Words 表） ---------------- */
+function editWordImp(c){ __editWordImpForm(c); }
+function __editWordImpForm(c){
+  const d = wordImpOf(c) || { xg:'', idy:'' };
+  const inp = (k, label, ph, v, max) =>
+    '<div style="margin-bottom:11px"><div style="font-size:12px;color:var(--sub);margin-bottom:3px">'+label+'</div>' +
+    '<input id="wim-'+k+'" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;box-sizing:border-box" value="'+escapeHtml(v)+'" placeholder="'+ph+'" maxlength="'+max+'"></div>';
+  $('wim-title').textContent = '📥 「'+c+'」的词库资料';
+  $('wim-body').innerHTML =
+    inp('xg','相关字（RelatedWords，多个用、隔开）','如：预、覆、腹、履', d.xg, 300) +
+    inp('idy','相关成语（Sentences，多个用、隔开）','如：万劫不复、周而复始', d.idy, 500) +
+    '<div style="font-size:11px;color:var(--sub);line-height:1.6">✏️ 保存后直接写入数据库 Words 表，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。</div>';
+  const m = $('wim-mask'); m.classList.add('show');
+  const yes = $('wim-yes'), no = $('wim-no');
+  const close = ()=>{ m.classList.remove('show'); yes.onclick=null; no.onclick=null; m.onclick=null; $('wim-body').innerHTML=''; };
+  yes.onclick = ()=>{
+    const xg = ($('wim-xg')||{}).value || '', idy = ($('wim-idy')||{}).value || '';
+    close();
+    wordImpSave(c, xg, idy);
+  };
+  no.onclick = close;
+  m.onclick = ev=>{ if(ev.target === m) close(); };
+}
+// 保存：PUT /api/words/imp → 用返回的 DB 行更新本地快照 → 再从 DB 整表刷新
+async function wordImpSave(c, xg, idy){
+  const d = wordImpOf(c);
+  const body = { name:c, relatedWords:xg, sentences:idy, clientTime: localNowStr() };
+  if(d && d.id) body.id = d.id;
+  try{
+    const r = await fetch(__wordsApi(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const j = await r.json();
+    if(!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    wordImpSetLocal(c, j.row);
+    await __wordsInit();          // 以数据库为准整表刷新（也会带回其它设备的改动）
+    refreshCharUI(c);
+    try{ if(document.body.classList.contains('dh-open') && typeof dhRenderTable === 'function') dhRenderTable('word_imp'); }catch(_){}
+    toast('「'+c+'」词库资料已保存到数据库');
+    return true;
+  }catch(e){
+    try{ await __wordsInit(); refreshCharUI(c); }catch(_){}   // 失败时回滚到数据库现状
+    toast('保存失败：' + (e && e.message ? e.message : e));
+    return false;
+  }
+}
 
 // jiNotes = 家长/本机补充覆盖；展示取 jiGet = 内置底稿 JI_BUILTIN 叠加覆盖（内置字典数据不会被删，清除只还原成内置）
 function jiGet(c){ return Object.assign({}, JI_BUILTIN[c]||{}, jiNotes[c]||{}); }
@@ -11828,7 +11895,7 @@ function charDetailHTML(c, o){
   h += '<div class="lc-line lc-tags"><span class="lc-label">标签</span>' + sdTagsHTML(c) + '</div>';
   h += '</div>';
   h += jiBlockHTML(c);
-  h += charImpBlockHTML(c);
+  h += charImpBlockHTML(c, o);
   if(!o.learn){
     h += '<div class="btn-row">';
     h += '<button class="btn ghost small" onclick="openTagEdit(\''+c+'\')">🏷️ 管理标签</button>';
@@ -11842,7 +11909,7 @@ function charDetailHTML(c, o){
   }
   h += '<div style="font-size:12px;color:var(--sub);text-align:center;margin-top:6px">' +
        (GRADE_NAME[w[3]||1]||'') + (wrongN ? ' · 这个字错过 '+wrongN+' 次' : '') +
-       (CHAR_IMP[c] ? ' · 词库 ID ' + escapeHtml(String(CHAR_IMP[c].id)) + (CHAR_IMP[c].alt.length ? '（另有 ' + escapeHtml(CHAR_IMP[c].alt.join('、')) + '）' : '') : '') +
+       (wordImpOf(c) ? ' · 词库 ID ' + escapeHtml(String(wordImpOf(c).id)) + ((CHAR_IMP[c] && CHAR_IMP[c].alt.length) ? '（另有 ' + escapeHtml(CHAR_IMP[c].alt.join('、')) + '）' : '') : '') +
        (o.learn ? '' : ' · 点标签上的 × 可取消') + '</div>';
   h += '</div>';
   return h;
@@ -11868,7 +11935,7 @@ function jiLine(label, raw, isList, toTitle){
   else { body = '<span class="ji-text">'+escapeHtml(raw)+'</span>'; }
   return '<div class="lc-line" style="align-items:flex-start"><span class="lc-label">'+label+'</span>' + body + '</div>';
 }
-// 完整精解区块（无任何数据 → 空串；任何人都可以给字加精解，不再要家长密码）
+// 完整精解区块（无任何数据 → 空串；任何人都可以给字加精解）
 function jiBlockHTML(c){
   const e = jiGet(c);
   let h = '';
@@ -11888,7 +11955,7 @@ function jiBlockHTML(c){
   }
   return h;
 }
-// 打开精解编辑表单（编辑字解不需要家长密码，任何人都可以改）
+// 打开精解编辑表单（任何人都可以改）
 function editJi(c){
   const cur = jiGet(c) || {};
   const inp = (k, label, ph, max) =>
@@ -11961,7 +12028,7 @@ function removeTagFromChar(c, id){
   refreshCharUI(c);
   toast('已取消「'+d.name+'」');
 }
-/* 改例词 / 改例句（家长密码） */
+/* 改例词 / 改例句 */
 function editCharWord(c){
   const ent = WORDS.find(x=>x[0]===c);
   uiPrompt({ title:'「'+c+'」的例词', value:(ent&&ent[2])||'', placeholder:'如：明天、明亮（多个用、隔开）',
@@ -13261,7 +13328,7 @@ function exportData(){
   const blob = new Blob([data], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = '认字学生档案-' + new Date().toISOString().slice(0,10) + '.json';
+  a.href = url; a.download = '认字学生档案-' + localNowStr().slice(0,10) + '.json';
   a.click();
   URL.revokeObjectURL(url);
   toast('已导出全部学生档案');
@@ -13370,18 +13437,18 @@ applyCharEdits();    // 家长手工改过的例词 / 例句，优先级最高
 async function __bootReveal(){
   let _clouded = false;
   try{ _clouded = await __cloudInit(); }catch(e){}
+  // 「📥 词库资料」以数据库为准：启动拉一次全量覆盖内置副本，失败则用缓存/内置保底
+  try{ await __wordsInit(); }catch(e){}
   renderHomeLevels();
   renderStudentBar();
-  updateLockBtn();
   // 记住上次学习的学生：有记录且该学生还在 → 直接进 TA 的学习；
-  // 否则（首次打开 / 记录已被删）到登录页选身份：小朋友点自己头像进，家长需要密码
+  // 否则（首次打开 / 记录已被删）到登录页选身份：小朋友点自己头像进
   const _last = lastStudentId();
   if(_last && root.students.some(s=> s.id === _last)){
     root.activeId = _last;
     state = curState();
     renderHomeLevels();
     renderStudentBar();
-    updateLockBtn();
     goPage('home');
   }else{
     if(root.students.length && !root.activeId) root.activeId = root.students[0].id;
@@ -13982,6 +14049,24 @@ const DH_TABLES = [
     del: row => { setSysTagOff(row._id, row._c, false); return ''; }
   },
   {
+    id: 'word_imp', name: '词库资料', icon: '📥', group: '字库与标签', ro: false,
+    desc: '数据库 Words 表的 RelatedWords（相关字）与 Sentences（相关成语）；双击单元格即可改，改动直接写回数据库。',
+    cols: [{ k: 'char', label: '字', edit: false }, { k: 'pinyin', label: '拼音', edit: false }, { k: 'word_id', label: '词库ID', edit: false },
+           { k: 'xg', label: '相关字', edit: true }, { k: 'idy', label: '相关成语', edit: true }],
+    load: () => (WORD_IMP_READY ? Object.keys(WORD_IMP) : Object.keys(CHAR_IMP)).map(c => {
+      const d = wordImpOf(c) || {};
+      return { _k: c, char: c, pinyin: dhPy(c), word_id: d.id || 0, xg: d.xg || '', idy: d.idy || '' };
+    }),
+    update: (row, k, v) => {
+      if(k !== 'xg' && k !== 'idy') return '该列不支持修改';
+      const d = wordImpOf(row._k) || {};
+      const nxg = k === 'xg' ? v : (d.xg || ''), nidy = k === 'idy' ? v : (d.idy || '');
+      wordImpSetLocal(row._k, { Id:d.id || 0, Name:row._k, RelatedWords:nxg, Sentences:nidy });
+      wordImpSave(row._k, nxg, nidy);   // 异步写库，成功/失败自己 toast 并以 DB 结果为准
+      return '';
+    }
+  },
+  {
     id: 'char_edits', name: '例词例句修改', icon: '✏️', group: '字库与标签', ro: false,
     desc: '家长手动改过的例词 / 例句，优先级高于内置字库，删掉即恢复默认。',
     cols: [{ k: 'char', label: '字' }, { k: 'pinyin', label: '拼音' }, { k: 'word', label: '例词', edit: true }, { k: 'sentence', label: '例句', edit: true }],
@@ -14003,7 +14088,7 @@ const DH_TABLES = [
   },
   {
     id: 'settings', name: '系统设置', icon: '⚙️', group: '系统', ro: false,
-    desc: '朗读、扣命、每关题数等学习设置，以及家长密码与 AI 配置状态。',
+    desc: '朗读、扣命、每关题数等学习设置，以及 AI 配置状态。',
     cols: [{ k: 'scope', label: '范围' }, { k: 'key', label: '键' }, { k: 'value', label: '值', edit: true }, { k: 'desc', label: '说明' }],
     load: () => {
       const out = [];
@@ -14013,7 +14098,6 @@ const DH_TABLES = [
         out.push({ _k: s.id + '|penalty', _s: s.id, _f: 'penalty', scope: s.name || '小朋友', key: '答错扣命', value: String(st.penalty === undefined ? 1 : st.penalty), desc: '0 不扣 / 1 / 2' });
         out.push({ _k: s.id + '|perLevel', _s: s.id, _f: 'perLevel', scope: s.name || '小朋友', key: '每关题数', value: String(st.perLevel || 10), desc: '5 / 10 / 15' });
       });
-      out.push({ _k: 'g|pw', scope: '全局', key: '家长密码', value: pwSaved() ? '已设置' : '未设置', desc: '4-6 位数字，本地保存' });
       out.push({ _k: 'g|aiurl', scope: '全局', key: 'AI 接口', value: (aiCfg && aiCfg.url) || '', desc: 'OpenAI 兼容地址，留空不联网', edit: true });
       out.push({ _k: 'g|aimodel', scope: '全局', key: 'AI 模型', value: (aiCfg && aiCfg.model) || '', desc: '如 deepseek-chat', edit: true });
       out.push({ _k: 'g|aikey', scope: '全局', key: 'AI 密钥', value: (aiCfg && aiCfg.key) ? '已填写（' + aiCfg.key.length + ' 位）' : '', desc: '仅存本机' });
@@ -14427,7 +14511,7 @@ function dhExportTable(id, fmt, rowsArg) {
   const stamp = dhStamp();
   if (fmt === 'csv') { dhSaveText(dhCsvText(t.cols, rows), t.name + '_' + stamp + '.csv', 'text/csv'); }
   else if (fmt === 'json') {
-    dhSaveText(JSON.stringify({ table: t.name, id: t.id, exportedAt: new Date().toISOString(), count: rows.length, columns: t.cols, rows: rows }, null, 2),
+    dhSaveText(JSON.stringify({ table: t.name, id: t.id, exportedAt: localNowStr(), count: rows.length, columns: t.cols, rows: rows }, null, 2),
       t.name + '_' + stamp + '.json', 'application/json');
   } else {
     dhXlsxDownload([{ name: t.name, cols: m.cols, rows: m.rows }], t.name + '_' + stamp + '.xlsx');
@@ -14450,7 +14534,7 @@ function dhAllSheets() {
 }
 function dhDict() {
   return {
-    exportedAt: new Date().toISOString(),
+    exportedAt: localNowStr(),
     app: '认字大冒险 · 数据中心',
     note: '全部数据来自本机浏览器存档（localStorage）',
     tables: dhAllTables().map(t => ({
@@ -14462,7 +14546,7 @@ function dhDict() {
 }
 function dhBackupJson() {
   return {
-    app: 'chineseSimpGame', version: 2, exportedAt: new Date().toISOString(),
+    app: 'chineseSimpGame', version: 2, exportedAt: localNowStr(),
     students: root, tagDefs: tagDefs.filter(t => !t.sys), tagData: tagData,
     charEdits: charEdits, sysOff: sysOff,
     customTables: dhCustom.tables, log: dhLogData.slice(0, 100)
@@ -14848,7 +14932,7 @@ async function dhSrvUpload() {
   try {
     const r = await fetch(dhSrv.url + '/api/backup', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: '认字数据_' + dhStamp(), payload: dhBackupJson() })
+      body: JSON.stringify({ name: '认字数据_' + dhStamp(), payload: dhBackupJson(), clientTime: localNowStr() })
     });
     const j = await r.json();
     if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
@@ -14876,8 +14960,8 @@ async function dhSrvList() {
   }
 }
 
-/* ---------------- 打开数据中心（需家长密码） ---------------- */
-function openDataHub(){ needParent(()=>{ goPage('data'); }); }
+/* ---------------- 打开数据中心 ---------------- */
+function openDataHub(){ goPage('data'); }
 function dhOpen() {
   document.body.classList.add('dh-open');
   dhRecount();
@@ -14900,7 +14984,8 @@ let SH_BUSY = false;
 
 function shKey(id, text){ return id + '|' + (text || ''); }
 function shCharId(c){
-  try{ const d = (typeof CHAR_IMP !== 'undefined') ? CHAR_IMP[c] : null; return d ? (parseInt(d.id, 10) || 0) : 0; }catch(e){ return 0; }
+  // 与 StudyHistory.KnowledgeId 对齐：直接取数据库 Words.Id
+  try{ const d = wordImpOf(c); return d ? (parseInt(d.id, 10) || 0) : 0; }catch(e){ return 0; }
 }
 function shEsc(s){ return String(s == null ? '' : s).replace(/\\/g, '').replace(/'/g, "\\'"); }
 function shUrl(){ return (typeof CLOUD_BASE === 'string' && CLOUD_BASE) ? CLOUD_BASE.replace(/\/+$/, '') + '/api/study' : '/api/study'; }
@@ -15222,19 +15307,19 @@ function shMark(type, kid, text, need){
   type = +type || 0; need = (+need) ? 1 : 0;
   const uid = shUid();
   const old = shGet(type, kid, text);
-  const isoNow = new Date(Date.now() - (new Date().getTimezoneOffset() * 60000)).toISOString().slice(0, 19).replace('T', ' ');
+  const isoNow = localNowStr();
   shSet(type, kid, text, need, isoNow, (old ? old.n : 0) + 1, old ? old.lastId : 0);
   SH_HOME_DIRTY = true;
   shRepaint();
   if(typeof fetch !== 'function'){ if(typeof toast === 'function') toast('已记住（本机）'); return; }
   fetch(shUrl(), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userId: uid, knowledgeType: type, knowledgeId: +kid || 0, knowledgeText: text || '', needMoreRepetition: need === 1 })
+    body: JSON.stringify({ userId: uid, knowledgeType: type, knowledgeId: +kid || 0, knowledgeText: text || '', needMoreRepetition: need === 1, studyTime: isoNow })
   }).then(r => r.json()).then(j => {
     if(j && j.ok && j.row){
       const o2 = shGet(type, kid, text);
-      shSet(type, kid, text, j.row.NeedMoreRepetition, j.row.StudyTime, (old ? old.n : 0) + 1, j.row.Id);
-      try{ shBakAdd(type, kid, text, j.row.NeedMoreRepetition, j.row.StudyTime, uid); }catch(e){}
+      shSet(type, kid, text, j.row.NeedMoreRepetition, j.row.StudyTime || isoNow, (old ? old.n : 0) + 1, j.row.Id);
+      try{ shBakAdd(type, kid, text, j.row.NeedMoreRepetition, j.row.StudyTime || isoNow, uid); }catch(e){}
       if(typeof toast === 'function') toast(need ? '已记录：需要重复 🔁' : '已记录：已掌握 ✅');
     }else if(typeof toast === 'function') toast('记录失败：' + ((j && j.error) || '服务器错误'));
   }).catch(e => { if(typeof toast === 'function') toast('记录失败：' + e.message); })

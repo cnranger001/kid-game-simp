@@ -21,11 +21,31 @@ const HOST = process.env.HOST || '0.0.0.0';
 const ROOT = path.join(__dirname, '..');                 // kid-game-simp/
 const DB_PATH = USE_D1 ? 'Cloudflare D1 (adam_learning)' : 'local SQLite';
 
-const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+/* 所有入库时间统一使用「UI 本地时间」：
+ * 优先采用前端传来的本地时间字符串（studyTime / clientTime）；
+ * 前端未提供时才回退到服务端本机墙钟时间（用本地 getFullYear() 等，绝不用 toISOString() 的 UTC）。
+ * 这样无论后端部署在哪个时区（Cloudflare D1 / 本地 Node），库里存的都是用户界面的本地时间。
+ */
+function now(clientTime){
+  if(typeof clientTime === 'string'){
+    const s = clientTime.trim();
+    if(/[Zz]$|[+-]\d{2}:?\d{2}$/.test(s)){
+      const d = new Date(s);
+      if(!isNaN(d.getTime())) return now(d);
+    }else{
+      const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/.exec(s);
+      if(m) return m[1] + ' ' + (m[2].length === 5 ? m[2] + ':00' : m[2]);
+    }
+  }
+  const d = (clientTime instanceof Date) ? clientTime : new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' '
+       + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
 const getKV = async k => { const r = await db.prepare('SELECT value FROM kv WHERE key=?').get(k); return r ? r.value : null; };
-const putKV = async (k, v) => db.prepare(
+const putKV = async (k, v, ts) => db.prepare(
   'INSERT INTO kv(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at'
-).run(k, v, now());
+).run(k, v, now(ts));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -314,7 +334,7 @@ async function handleStudy(req, res, u){
       const nmr = (b.needMoreRepetition === true || b.needMoreRepetition === 1 || b.needMoreRepetition === '1') ? 1 : 0;
       const uid = parseInt(b.userId, 10) || 0;
       const text = typeof b.knowledgeText === 'string' ? b.knowledgeText.slice(0, 32) : '';
-      const time = (typeof b.studyTime === 'string' && b.studyTime.length >= 8) ? b.studyTime.slice(0, 19) : now();
+      const time = now(b.studyTime);
       const info = await db.prepare('INSERT INTO StudyHistory(KnowledgeType,KnowledgeId,StudyTime,NeedMoreRepetition,UserId,KnowledgeText) VALUES(?,?,?,?,?,?)').run(kt, kid, time, nmr, uid, text);
       const row = await db.prepare('SELECT * FROM StudyHistory WHERE Id=?').get(info.lastInsertRowid);
       return sendJSON(res, 200, { ok: true, row: row ? shRow(row) : null });
@@ -490,9 +510,51 @@ const server = http.createServer(async (req, res) => {
         // 只保留白名单字段，避免夹带意外内容
         const clean = {};
         ['root', 'tags', 'edits', 'last', 'addReq', 'ji'].forEach(k => { if (body[k] !== undefined) clean[k] = body[k]; });
-        await putKV(STATE_KEY, JSON.stringify(clean));
+        await putKV(STATE_KEY, JSON.stringify(clean), body.clientTime || body.savedAt);
         sendJSON(res, 200, { ok: true, saved: Object.keys(clean) });
       }).catch(e => sendJSON(res, 400, { ok: false, error: e.message }));
+    }
+
+    /* 词库资料：Words.RelatedWords（相关字）/ Words.Sentences（相关成语）
+     * 这两列现在是 UI「📥 词库资料」区块的唯一内容源，前端不再读内置的 CHAR_IMP 副本。
+     *   GET  → 全量精简清单（3014 行、约 200KB），前端启动时拉取
+     *   PUT  → 编辑某个字的两列，直接写回 D1 Words 表
+     */
+    if (p === '/api/words/imp' && req.method === 'GET') {
+      const rows = await db.prepare('SELECT Id, Name, RelatedWords, Sentences FROM Words ORDER BY Id').all();
+      return sendJSON(res, 200, { ok: true, table: 'Words', total: rows.length, rows });
+    }
+    if (p === '/api/words/imp' && req.method === 'PUT') {
+      return readBody(req).then(async body => {
+        if (!body || typeof body !== 'object') throw new Error('参数必须是对象');
+        // 统一规范成「、」分隔且去重的串，避免前端各入口写出不同格式
+        const norm = v => {
+          if (v === undefined || v === null) return undefined;
+          if (typeof v !== 'string') throw new Error('相关字 / 相关成语必须是文本');
+          if (v.length > 2000) throw new Error('内容过长（最多 2000 字）');
+          const parts = v.replace(/[\u0000-\u001f\u007f]/g, ' ')
+            .split(/[、,，/;；\s]+/).map(s => s.trim()).filter(Boolean);
+          return [...new Set(parts)].join('、').slice(0, 500);
+        };
+        const rw = norm(body.relatedWords), se = norm(body.sentences);
+        if (rw === undefined && se === undefined) throw new Error('没有要修改的内容');
+        let row;
+        if (body.id !== undefined && body.id !== null && body.id !== '') {
+          row = await db.prepare('SELECT Id, Name, RelatedWords, Sentences FROM Words WHERE Id=?').get(Number(body.id));
+        } else if (typeof body.name === 'string' && body.name.trim()) {
+          row = await db.prepare('SELECT Id, Name, RelatedWords, Sentences FROM Words WHERE Name=?').get(body.name.trim().slice(0, 8));
+        } else {
+          throw new Error('缺少 id 或 name');
+        }
+        if (!row) throw new Error('词库里没有这个字');
+        const nrw = rw === undefined ? (row.RelatedWords || '') : rw;
+        const nse = se === undefined ? (row.Sentences || '') : se;
+        const out = { Id: row.Id, Name: row.Name, RelatedWords: nrw, Sentences: nse };
+        await db.prepare('UPDATE Words SET RelatedWords=?, Sentences=? WHERE Id=?').run(nrw, nse, row.Id);
+        // 记一份修改戳（value 与 updated_at 都用 UI 本地时间），便于排查最近一次改动
+        await putKV('words_imp_updated_at', now(body.clientTime), body.clientTime);
+        return sendJSON(res, 200, { ok: true, row: out });
+      }).catch(e => sendJSON(res, 400, { ok: false, error: e && e.message ? e.message : String(e) }));
     }
 
     // 词库 / 用户表只读接口（数据全部来自 D1）

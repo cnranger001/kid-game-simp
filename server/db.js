@@ -25,7 +25,24 @@ const TYPE_MAP = {
   DATE: 'TEXT', DATETIME: 'TEXT', BOOLEAN: 'INTEGER'
 };
 const sqlType = t => TYPE_MAP[String(t || '').toUpperCase()] || 'TEXT';
-const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+/* 入库时间统一使用本地时间（YYYY-MM-DD HH:MM:SS），优先采用 UI 传来的本地时间；
+   toISOString() 返回 UTC，不可直接写库。 */
+function now(clientTime){
+  if(typeof clientTime === 'string'){
+    const s = clientTime.trim();
+    if(/[Zz]$|[+-]\d{2}:?\d{2}$/.test(s)){
+      const d = new Date(s);
+      if(!isNaN(d.getTime())) return now(d);
+    }else{
+      const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/.exec(s);
+      if(m) return m[1] + ' ' + (m[2].length === 5 ? m[2] + ':00' : m[2]);
+    }
+  }
+  const d = (clientTime instanceof Date) ? clientTime : new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' '
+       + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
 const q = id => '"' + String(id).replace(/"/g, '""') + '"';
 const one = (sql, ...p) => db.prepare(sql).get(...p);
 const all = (sql, ...p) => db.prepare(sql).all(...p);
@@ -267,7 +284,7 @@ function insertMany(table, arr) {
 function overview() {
   const tables = listTables();
   const total = tables.reduce((s, t) => s + t.rows, 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = now().slice(0, 10);
   let todayNew = 0;
   tables.forEach(t => {
     todayNew += one(`SELECT COUNT(*) c FROM ${q(t.name)} WHERE date(_created_at)=?`, today).c;
