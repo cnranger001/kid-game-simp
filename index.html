@@ -1354,7 +1354,7 @@ body.dh-open{overflow:hidden}
     </div>
   </div>
 </div>
-<!-- 词库资料编辑模态：写回数据库 Words.RelatedWords / Words.Sentences -->
+<!-- 词库资料编辑模态：写回数据库 Words.RelatedWords / Words.RelatedIdioms / Words.Sentences -->
 <div class="confirm-mask" id="wim-mask">
   <div class="jim-card" style="width:420px">
     <div class="jim-title" id="wim-title">📥 词库资料</div>
@@ -11511,8 +11511,8 @@ function storyCopyFallback(t, okCb){
 /* ============================================================
    字导入资料展示（CHAR_IMP / SENT_IMP / 导入标签）
    数据由 Supabase Table.xlsx 导入；例句 / 标签仍用内置副本，
-   而「📥 词库资料」两列改为以数据库为准：
-     Words.RelatedWords → 相关字，Words.Sentences → 相关成语
+   而「📥 词库资料」三列改为以数据库为准：
+     Words.RelatedWords → 相关字，Words.RelatedIdioms → 相关成语，Words.Sentences → 例句
 ============================================================ */
 // 例句合并：SENT_IMP 追加到 SENTENCES（去重、不覆盖用户已改内容）
 (function(){
@@ -11532,11 +11532,13 @@ function impTagChars(id){
   return Object.keys(IMP_TAG_OF).filter(c=> IMP_TAG_OF[c].indexOf(id) >= 0 && !sysTagOff(id, c));
 }
 /* ---------------- 📥 词库资料：数据库为唯一内容源 ----------------
-   WORD_IMP = { 字: {id, xg, idy, ts} }，来自 GET /api/words/imp
-                                  ts = Words.LastUpdated（UI 本地时间）
+   WORD_IMP = { 字: {id, xg, idy, sen, ts} }，来自 GET /api/words/imp
+     xg = Words.RelatedWords（相关字）  idy = Words.RelatedIdioms（相关成语）
+     sen = Words.Sentences（例句）      ts  = Words.LastUpdated（UI 本地时间）
+   旧列名：Sentences 存成语（已改名 RelatedIdioms）、Examples 存例词/例句（已改名 Sentences）。
    优先级：启动时拉取 DB 全量 > localStorage 里的上次 DB 快照 > 内置 CHAR_IMP（离线保底）。
-   编辑走 PUT /api/words/imp，直接写回 Words.RelatedWords / Words.Sentences。 */
-const WORD_IMP_KEY = 'chineseSimpGame_wordImp_v1';
+   编辑走 PUT /api/words/imp，直接写回 Words 表的这三列。 */
+const WORD_IMP_KEY = 'chineseSimpGame_wordImp_v2';
 let WORD_IMP = {};              // DB 快照
 let WORD_IMP_READY = false;     // 是否已有 DB 数据（接口或缓存）
 function __wordsApi(){
@@ -11545,7 +11547,8 @@ function __wordsApi(){
 function wordImpRow(r){
   return { id: r.Id == null ? 0 : r.Id,
            xg: String(r.RelatedWords == null ? '' : r.RelatedWords),
-           idy: String(r.Sentences == null ? '' : r.Sentences),
+           idy: String(r.RelatedIdioms == null ? '' : r.RelatedIdioms),
+           sen: String(r.Sentences == null ? '' : r.Sentences),
            ts: String(r.LastUpdated == null ? '' : r.LastUpdated) };
 }
 function wordImpCacheSave(){
@@ -11582,12 +11585,12 @@ function wordImpOf(c){
   const d = WORD_IMP_READY ? WORD_IMP[c] : null;
   if(d) return d;
   const f = (typeof CHAR_IMP !== 'undefined') ? CHAR_IMP[c] : null;
-  return f ? { id:f.id, xg:f.xg || '', idy:f.idy || '', ts:'' } : null;
+  return f ? { id:f.id, xg:f.xg || '', idy:f.idy || '', sen:'', ts:'' } : null;
 }
 // 编辑成功后并入 DB 快照（首次拿到 DB 数据时，先用内置底稿补齐其余字）
 function wordImpSetLocal(c, r){
   if(!WORD_IMP_READY){
-    Object.keys(CHAR_IMP).forEach(k=>{ WORD_IMP[k] = { id:CHAR_IMP[k].id, xg:CHAR_IMP[k].xg||'', idy:CHAR_IMP[k].idy||'', ts:'' }; });
+    Object.keys(CHAR_IMP).forEach(k=>{ WORD_IMP[k] = { id:CHAR_IMP[k].id, xg:CHAR_IMP[k].xg||'', idy:CHAR_IMP[k].idy||'', sen:'', ts:'' }; });
     WORD_IMP_READY = true;
   }
   WORD_IMP[c] = wordImpRow(r);
@@ -11614,7 +11617,7 @@ function charImpBlockHTML(c, o){
   const d = wordImpOf(c); if(!d) return '';
   if(!d.xg && !d.idy) return '';
   let h = '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">';
-  h += '<div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:4px" title="数据来自数据库 Words 表的 RelatedWords / Sentences">📥 词库资料' +
+  h += '<div style="font-size:13px;font-weight:700;color:var(--primary);margin-bottom:4px" title="数据来自数据库 Words 表的 RelatedWords / RelatedIdioms（原 Sentences 列已改名为 RelatedIdioms）">📥 词库资料' +
        ((o && o.learn) ? '' : ' <span style="font-size:11px;color:var(--sub);font-weight:400;cursor:pointer" onclick="editWordImp('+escapeHtml(wordImpJs(c))+')">✏️ 改</span>') + '</div>';
   const cxg = wordImpChipsHTML(d.xg, 'xg');
   if(cxg) h += '<div class="lc-line" style="align-items:flex-start"><span class="lc-label">相关字</span>' + cxg + '</div>';
@@ -11625,41 +11628,47 @@ function charImpBlockHTML(c, o){
 }
 
 
-/* ---------------- 📥 词库资料：前端编辑（直接写回 Words 表） ---------------- */
+/* ---------------- 📥 词库资料：前端编辑（直接写回 Words 表） ----------------
+   三列对应：xg → RelatedWords、idy → RelatedIdioms、sen → Sentences（原 Examples 列） */
 function editWordImp(c){ __editWordImpForm(c); }
-/* 学习模式「例句」行的 ✏️ 改：只编辑 Words.Sentences 一列，RelatedWords 不动 */
+/* 学习模式「例句」行的 ✏️ 改：只编辑 Words.Sentences 一列，其余列不动 */
 function editWordImpSentence(c){ __editWordImpForm(c, true); }
 function __editWordImpForm(c, onlySentence){
-  const d = wordImpOf(c) || { xg:'', idy:'' };
+  const d = wordImpOf(c) || { xg:'', idy:'', sen:'' };
   const inp = (k, label, ph, v, max) =>
     '<div style="margin-bottom:11px"><div style="font-size:12px;color:var(--sub);margin-bottom:3px">'+label+'</div>' +
     '<input id="wim-'+k+'" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;box-sizing:border-box" value="'+escapeHtml(v)+'" placeholder="'+ph+'" maxlength="'+max+'"></div>';
   $('wim-title').textContent = onlySentence ? ('📖 「'+c+'」的例句') : ('📥 「'+c+'」的词库资料');
   $('wim-body').innerHTML =
     (onlySentence ? '' : inp('xg','相关字（RelatedWords，多个用、隔开）','如：预、覆、腹、履', d.xg, 300)) +
-    inp('idy', onlySentence ? '例句（Words.Sentences，多个用、隔开）' : '相关成语（Sentences，多个用、隔开）','如：万劫不复、周而复始', d.idy, 500) +
+    (onlySentence ? '' : inp('idy','相关成语（RelatedIdioms，多个用、隔开）','如：万劫不复、周而复始', d.idy, 500)) +
+    inp('sen', onlySentence ? '例句（Words.Sentences）' : '例句（Words.Sentences，原 Examples 列）','一句话或例词，如：尽量别哭。', d.sen, 500) +
     '<div style="font-size:11px;color:var(--sub);line-height:1.6">✏️ ' +
       (onlySentence ? '保存后直接写入数据库 Words.Sentences，学习模式的「例句」立即更新；清空即删除该行内容。'
-                    : '保存后直接写入数据库 Words 表，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。') +
+                    : '保存后直接写入数据库 Words 表的 RelatedWords / RelatedIdioms / Sentences，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。') +
       (d.ts ? '<br>🕒 最后更新：' + escapeHtml(d.ts) + '（Words.LastUpdated，UI 本地时间）' : '') +
     '</div>';
   const m = $('wim-mask'); m.classList.add('show');
   const yes = $('wim-yes'), no = $('wim-no');
   const close = ()=>{ m.classList.remove('show'); yes.onclick=null; no.onclick=null; m.onclick=null; $('wim-body').innerHTML=''; };
   yes.onclick = ()=>{
-    const xg = onlySentence ? undefined : (($('wim-xg')||{}).value || ''), idy = ($('wim-idy')||{}).value || '';
+    const xg = onlySentence ? undefined : (($('wim-xg')||{}).value || '');
+    const idy = onlySentence ? undefined : (($('wim-idy')||{}).value || '');
+    const sen = ($('wim-sen')||{}).value || '';
     close();
-    wordImpSave(c, xg, idy);
+    wordImpSave(c, xg, idy, sen);
   };
   no.onclick = close;
   m.onclick = ev=>{ if(ev.target === m) close(); };
 }
 // 保存：PUT /api/words/imp → 用返回的 DB 行更新本地快照 → 再从 DB 整表刷新
-async function wordImpSave(c, xg, idy){
+// 省略的列不发送给服务端（服务端保留原值），避免误清空其它列
+async function wordImpSave(c, xg, idy, sen){
   const d = wordImpOf(c);
-  const body = { name:c, sentences:idy, clientTime: localNowStr() };
-  // xg 省略时（学习模式只改例句）服务端保留原 RelatedWords，避免误清空另一列
+  const body = { name:c, clientTime: localNowStr() };
+  if(sen !== undefined && sen !== null) body.sentences = sen;
   if(xg !== undefined && xg !== null) body.relatedWords = xg;
+  if(idy !== undefined && idy !== null) body.relatedIdioms = idy;
   if(d && d.id) body.id = d.id;
   try{
     const r = await fetch(__wordsApi(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
@@ -11876,9 +11885,10 @@ function charDetailHTML(c, o){
   const w = WORDS.find(x=> x[0] === c);
   if(!w) return '';
   const py = (PY_MULTI[c] && isMultiPinyin(c)) ? PY_MULTI[c] : (w[1]||'');
-  // 学习/复习模式：例句直接以数据库 Words.Sentences 为准（wordImpOf 读的是 DB 快照）；
+  // 学习/复习模式：例句以数据库 Words.Sentences 为准（原 Examples 列，wordImpOf 读的是 DB 快照）；
+  // 相关成语走 Words.RelatedIdioms（原 Sentences 列），见下方 charImpBlockHTML。
   // 查字页 / 标签管理页仍用内置例句表 + 用户覆盖层，两边互不影响
-  const ex = w[2]||'', sen = o.learn ? ((wordImpOf(c)||{}).idy || '') : (SENTENCES[c]||'');
+  const ex = w[2]||'', sen = o.learn ? ((wordImpOf(c)||{}).sen || '') : (SENTENCES[c]||'');
   const wrongN = (state && state.wrongs && state.wrongs[c]) || 0;
   const spk = t => '<span class="lc-spk" onclick="event.stopPropagation();playTTS(this.dataset.t)" data-t="'+escapeHtml(t)+'">🔊</span>';
   const edit = (fn, txt) => '<span class="sd-edit" onclick="event.stopPropagation();'+fn+'(this.dataset.c)" data-c="'+c+'">'+txt+'</span>';
@@ -14073,20 +14083,20 @@ const DH_TABLES = [
   },
   {
     id: 'word_imp', name: '词库资料', icon: '📥', group: '字库与标签', ro: false,
-    desc: '数据库 Words 表的 RelatedWords（相关字）与 Sentences（相关成语）；双击单元格即可改，改动直接写回数据库。「最后更新」= Words.LastUpdated（UI 本地时间，插入或更新时自动记录）。',
+    desc: '数据库 Words 表的 RelatedWords（相关字）、RelatedIdioms（相关成语，原 Sentences 列）与 Sentences（例句，原 Examples 列）；双击单元格即可改，改动直接写回数据库。「最后更新」= Words.LastUpdated（UI 本地时间，插入或更新时自动记录）。',
     cols: [{ k: 'char', label: '字', edit: false }, { k: 'pinyin', label: '拼音', edit: false }, { k: 'word_id', label: '词库ID', edit: false },
            { k: 'xg', label: '相关字', edit: true }, { k: 'idy', label: '相关成语', edit: true },
-           { k: 'ts', label: '最后更新', edit: false }],
+           { k: 'sen', label: '例句', edit: true }, { k: 'ts', label: '最后更新', edit: false }],
     load: () => (WORD_IMP_READY ? Object.keys(WORD_IMP) : Object.keys(CHAR_IMP)).map(c => {
       const d = wordImpOf(c) || {};
-      return { _k: c, char: c, pinyin: dhPy(c), word_id: d.id || 0, xg: d.xg || '', idy: d.idy || '', ts: d.ts || '' };
+      return { _k: c, char: c, pinyin: dhPy(c), word_id: d.id || 0, xg: d.xg || '', idy: d.idy || '', sen: d.sen || '', ts: d.ts || '' };
     }),
     update: (row, k, v) => {
-      if(k !== 'xg' && k !== 'idy') return '该列不支持修改';
+      if(k !== 'xg' && k !== 'idy' && k !== 'sen') return '该列不支持修改';
       const d = wordImpOf(row._k) || {};
-      const nxg = k === 'xg' ? v : (d.xg || ''), nidy = k === 'idy' ? v : (d.idy || '');
-      wordImpSetLocal(row._k, { Id:d.id || 0, Name:row._k, RelatedWords:nxg, Sentences:nidy, LastUpdated: localNowStr() });
-      wordImpSave(row._k, nxg, nidy);   // 异步写库，成功/失败自己 toast 并以 DB 结果为准
+      const nxg = k === 'xg' ? v : (d.xg || ''), nidy = k === 'idy' ? v : (d.idy || ''), nsen = k === 'sen' ? v : (d.sen || '');
+      wordImpSetLocal(row._k, { Id:d.id || 0, Name:row._k, RelatedWords:nxg, RelatedIdioms:nidy, Sentences:nsen, LastUpdated: localNowStr() });
+      wordImpSave(row._k, nxg, nidy, nsen);   // 异步写库，成功/失败自己 toast 并以 DB 结果为准
       return '';
     }
   },
