@@ -343,6 +343,9 @@ html.sr-open,body.sr-open{overflow:hidden}
 .sd-big{font-size:66px;line-height:1.1;font-weight:700;text-align:center;
   font-family:'KaiTi','STKaiti',serif;cursor:pointer}
 .sd-py{text-align:center;font-size:15px;color:var(--sub);letter-spacing:1px;margin-bottom:6px}
+.sd-py-mask{display:inline-block;cursor:pointer;padding:3px 10px;border-radius:8px;background:var(--line);
+  border:1px dashed var(--sub);font-size:12px;letter-spacing:0;color:var(--sub)}
+.sd-py-mask:hover{opacity:.8}
 .sd-card{background:#FFF8E4;border:2px dashed var(--gold);border-radius:14px;padding:10px 12px;margin-top:10px}
 .sd-edit{font-size:12px;color:var(--primary);margin-left:auto;flex:none;padding:2px 6px;border-radius:8px;
   background:#fff;border:1px solid var(--line);font-family:'PingFang SC','Microsoft YaHei',sans-serif}
@@ -5814,12 +5817,13 @@ function polyReadings(c){
 /* 多列展示：一列一个读音 */
 function polyColsHTML(c, list, opt){
   opt = opt || {};
+  const hidePy = !!opt.hidePy;
   let h = '<div class="py-cols">';
   (list||[]).forEach(r=>{
     const w1 = (r.w||'').split(/[、,，\s]+/)[0];
     h += '<div class="py-col">';
     h += '<div class="py-h" onclick="event.stopPropagation();playTTS(this.dataset.t)" data-t="'+escapeHtml(w1||c)+'">' +
-         escapeHtml(r.py) + '<span class="lc-spk">🔊</span></div>';
+         (hidePy ? '<span style="color:var(--sub)">？</span><span style="font-size:12px;cursor:pointer" onclick="event.stopPropagation();learnRevTogglePy()" title="显示拼音">👁️</span>' : escapeHtml(r.py)) + '<span class="lc-spk">🔊</span></div>';
     h += '<div class="py-w">' + (r.w ? '<span class="txt">'+escapeHtml(r.w)+'</span>' : '<span class="py-none">例词暂无</span>') +
          (opt.edit ? '<span class="sd-edit" onclick="event.stopPropagation();editPyWord(this.dataset.c,this.dataset.p)" data-c="'+c+'" data-p="'+escapeHtml(r.py)+'" title="改这个读音的例词">✏️</span>' : '') +
          '</div>';
@@ -11799,13 +11803,18 @@ function charDetailHTML(c, o){
   const wrongN = (state && state.wrongs && state.wrongs[c]) || 0;
   const spk = t => '<span class="lc-spk" onclick="event.stopPropagation();playTTS(this.dataset.t)" data-t="'+escapeHtml(t)+'">🔊</span>';
   const edit = (fn, txt) => '<span class="sd-edit" onclick="event.stopPropagation();'+fn+'(this.dataset.c)" data-c="'+c+'">'+txt+'</span>';
+  const hidePy = !!o.hidePy;
   let h = '<div class="card">';
   h += '<div class="sd-big" onclick="playTTS(this.textContent)">'+c+'</div>';
-  h += '<div class="sd-py">'+py+' <span style="cursor:pointer" onclick="playTTS(this.dataset.t)" data-t="'+c+'">🔊</span></div>';
+  if(hidePy){
+    h += '<div class="sd-py"><span class="sd-py-mask" onclick="learnRevTogglePy()" title="点一下显示拼音">🙈 拼音已隐藏 · 点这里显示</span></div>';
+  } else {
+    h += '<div class="sd-py">'+py+' <span style="cursor:pointer" onclick="playTTS(this.dataset.t)" data-t="'+c+'">🔊</span></div>';
+  }
   h += '<div class="sd-card">';
   const rd = polyReadings(c);
   if(rd){                          // 多音字：分读音多列展示
-    h += '<div class="py-title" style="margin-top:2px">这个字有 '+rd.length+' 种读音：</div>' + polyColsHTML(c, rd, {edit:true});
+    h += '<div class="py-title" style="margin-top:2px">这个字有 '+rd.length+' 种读音：</div>' + polyColsHTML(c, rd, {edit:true, hidePy:hidePy});
   } else {
     h += '<div class="lc-line"><span class="lc-label">例词</span>' +
        (ex ? escapeHtml(ex)+spk(ex.split(/[、,，]/)[0]) : '<span style="color:var(--sub)">（暂无）</span>') +
@@ -12436,6 +12445,8 @@ let learnSrc = null;
 /* 复习模式：从 StudyHistory 取「最近标记为需要重复」的字
    { n: 请求条数, total: 库中待复习知识点总数, chars: 在字库里能找到的字（按最近学习时间排序） } */
 let learnRev = null;
+let learnRevHidePy = true;        // 复习模式默认隐藏拼音（点「👁️ 显示拼音」可临时显示）
+function learnRevTogglePy(){ learnRevHidePy = !learnRevHidePy; renderLearnSrcBar(); if(learnCur) learnSelect(learnCur, false); }
 function renderLearn(){
   learnActive = true;
   learnOrderInit();
@@ -12485,6 +12496,8 @@ function renderLearnSrcBar(){
         + (learnRev.n ? learnRev.n : '全部') + ' 条</b>'
         + ' · 待复习共 ' + learnRev.total + ' 个 · 本页 ' + learnRev.chars.length + ' 字'
         + (learnRev.span ? ' · ' + learnRev.span : '')
+        + ' <span style="margin-left:6px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer" onclick="learnRevTogglePy()" title="显示/隐藏拼音">'
+        + (learnRevHidePy ? '🙈 显示拼音' : '👁️ 隐藏拼音') + '</span>'
         + ' <span style="opacity:.85;cursor:pointer" onclick="learnRevExit()" title="退出复习，回到普通学习">✕</span>';
     } else if(learnSrc){
       bar.style.display = '';
@@ -12562,6 +12575,7 @@ function learnReview(){
     const total = shRecent.lastTotal || rows.length;
     learnRev = { n: n, total: total, chars: chars, uid: uid, name: name || ('用户' + uid),
                  span: shTimeSpan(times, total) };
+    learnRevHidePy = true;          // 每次进入复习模式，默认隐藏拼音
     learnSrc = null; learnG = 0; learnSearchAll = null; learnCur = '';
     renderLearn();
     learnList = chars.slice();
@@ -12623,7 +12637,7 @@ function learnSelect(c, autoscroll){
   if(pv) pv.disabled = (learnIdx <= 0);
   if(nx) nx.disabled = (learnIdx >= learnList.length - 1);
   const det = $('learn-detail');
-  if(det) det.innerHTML = shBarHTML(0, shCharId(c), c) + charDetailHTML(c, {learn:true});
+  if(det) det.innerHTML = shBarHTML(0, shCharId(c), c) + charDetailHTML(c, {learn:true, hidePy: !!(learnRev && learnRevHidePy)});
   shLoad(0);
   learnRenderJump();
   learnMount(c);
