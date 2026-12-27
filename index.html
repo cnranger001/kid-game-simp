@@ -11625,21 +11625,26 @@ function charImpBlockHTML(c, o){
 
 /* ---------------- 📥 词库资料：前端编辑（直接写回 Words 表） ---------------- */
 function editWordImp(c){ __editWordImpForm(c); }
-function __editWordImpForm(c){
+/* 学习模式「例句」行的 ✏️ 改：只编辑 Words.Sentences 一列，RelatedWords 不动 */
+function editWordImpSentence(c){ __editWordImpForm(c, true); }
+function __editWordImpForm(c, onlySentence){
   const d = wordImpOf(c) || { xg:'', idy:'' };
   const inp = (k, label, ph, v, max) =>
     '<div style="margin-bottom:11px"><div style="font-size:12px;color:var(--sub);margin-bottom:3px">'+label+'</div>' +
     '<input id="wim-'+k+'" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;box-sizing:border-box" value="'+escapeHtml(v)+'" placeholder="'+ph+'" maxlength="'+max+'"></div>';
-  $('wim-title').textContent = '📥 「'+c+'」的词库资料';
+  $('wim-title').textContent = onlySentence ? ('📖 「'+c+'」的例句') : ('📥 「'+c+'」的词库资料');
   $('wim-body').innerHTML =
-    inp('xg','相关字（RelatedWords，多个用、隔开）','如：预、覆、腹、履', d.xg, 300) +
-    inp('idy','相关成语（Sentences，多个用、隔开）','如：万劫不复、周而复始', d.idy, 500) +
-    '<div style="font-size:11px;color:var(--sub);line-height:1.6">✏️ 保存后直接写入数据库 Words 表，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。</div>';
+    (onlySentence ? '' : inp('xg','相关字（RelatedWords，多个用、隔开）','如：预、覆、腹、履', d.xg, 300)) +
+    inp('idy', onlySentence ? '例句（Words.Sentences，多个用、隔开）' : '相关成语（Sentences，多个用、隔开）','如：万劫不复、周而复始', d.idy, 500) +
+    '<div style="font-size:11px;color:var(--sub);line-height:1.6">✏️ ' +
+      (onlySentence ? '保存后直接写入数据库 Words.Sentences，学习模式的「例句」立即更新；清空即删除该行内容。'
+                    : '保存后直接写入数据库 Words 表，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。') +
+    '</div>';
   const m = $('wim-mask'); m.classList.add('show');
   const yes = $('wim-yes'), no = $('wim-no');
   const close = ()=>{ m.classList.remove('show'); yes.onclick=null; no.onclick=null; m.onclick=null; $('wim-body').innerHTML=''; };
   yes.onclick = ()=>{
-    const xg = ($('wim-xg')||{}).value || '', idy = ($('wim-idy')||{}).value || '';
+    const xg = onlySentence ? undefined : (($('wim-xg')||{}).value || ''), idy = ($('wim-idy')||{}).value || '';
     close();
     wordImpSave(c, xg, idy);
   };
@@ -11649,7 +11654,9 @@ function __editWordImpForm(c){
 // 保存：PUT /api/words/imp → 用返回的 DB 行更新本地快照 → 再从 DB 整表刷新
 async function wordImpSave(c, xg, idy){
   const d = wordImpOf(c);
-  const body = { name:c, relatedWords:xg, sentences:idy, clientTime: localNowStr() };
+  const body = { name:c, sentences:idy, clientTime: localNowStr() };
+  // xg 省略时（学习模式只改例句）服务端保留原 RelatedWords，避免误清空另一列
+  if(xg !== undefined && xg !== null) body.relatedWords = xg;
   if(d && d.id) body.id = d.id;
   try{
     const r = await fetch(__wordsApi(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
@@ -11866,7 +11873,9 @@ function charDetailHTML(c, o){
   const w = WORDS.find(x=> x[0] === c);
   if(!w) return '';
   const py = (PY_MULTI[c] && isMultiPinyin(c)) ? PY_MULTI[c] : (w[1]||'');
-  const ex = w[2]||'', sen = SENTENCES[c]||'';
+  // 学习/复习模式：例句直接以数据库 Words.Sentences 为准（wordImpOf 读的是 DB 快照）；
+  // 查字页 / 标签管理页仍用内置例句表 + 用户覆盖层，两边互不影响
+  const ex = w[2]||'', sen = o.learn ? ((wordImpOf(c)||{}).idy || '') : (SENTENCES[c]||'');
   const wrongN = (state && state.wrongs && state.wrongs[c]) || 0;
   const spk = t => '<span class="lc-spk" onclick="event.stopPropagation();playTTS(this.dataset.t)" data-t="'+escapeHtml(t)+'">🔊</span>';
   const edit = (fn, txt) => '<span class="sd-edit" onclick="event.stopPropagation();'+fn+'(this.dataset.c)" data-c="'+c+'">'+txt+'</span>';
@@ -11886,9 +11895,9 @@ function charDetailHTML(c, o){
     h += '<div class="lc-line"><span class="lc-label">例词</span>' +
        (ex ? escapeHtml(ex)+spk(ex.split(/[、,，]/)[0]) : '<span style="color:var(--sub)">（暂无）</span>') +
        (o.learn ? '' : edit('editCharWord','✏️ 改')) + '</div>';
-    h += '<div class="lc-line"><span class="lc-label">例句</span>' +
+    h += '<div class="lc-line"' + (o.learn ? ' title="例句来自数据库 Words.Sentences，点 ✏️ 改可直接写回"' : '') + '><span class="lc-label">例句</span>' +
        (sen ? escapeHtml(sen)+spk(sen) : '<span style="color:var(--sub)">（暂无）</span>') +
-       (o.learn ? '' : edit('editCharSentence','✏️ 改')) + '</div>';
+       (o.learn ? edit('editWordImpSentence','✏️ 改') : edit('editCharSentence','✏️ 改')) + '</div>';
   }
   // 学习模式里笔顺是旁边常驻自动播放的，不再显示"点这里弹动画"
   if(!o.learn) h += '<div class="lc-line" onclick="openStroke(this.dataset.c)" data-c="'+c+'"><span class="lc-label">笔顺</span><span>看写法 · 动画演示</span><span class="lc-spk">✍️</span></div>';
@@ -12077,6 +12086,17 @@ function refreshCharUI(c){
       dc.innerHTML = head + charDetailHTML(c);
     }
   }
+  // 学习/复习模式：当前正看这个字时重绘 #learn-detail（例句来自 Words.Sentences，保存后立即生效）
+  try{
+    if(typeof learnCur !== 'undefined' && learnCur === c){
+      const det = $('learn-detail');
+      if(det && det.innerHTML){
+        const hidePy = !!(typeof learnRev !== 'undefined' && learnRev && typeof learnRevHidePy !== 'undefined' && learnRevHidePy);
+        det.innerHTML = shBarHTML(0, shCharId(c), c) + charDetailHTML(c, {learn:true, hidePy: hidePy});
+        if(typeof shLoad === 'function') shLoad(0);
+      }
+    }
+  }catch(e){}
 }
 function aiGenForChar(c){
   if(!aiReady()){ toast('先在家长设置里填好 AI 接口'); return; }
