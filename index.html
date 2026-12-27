@@ -5754,16 +5754,48 @@ function aiGenForCurrent(){
    masked: 目标字挖空（答题前当提示用，不会泄题）
    hidden: 答题后才显示（字未出现在题面时，提前显示等于给答案）
    showPy: 是否显示拼音（「看字选音」答题前不能显示，否则直接送答案） */
-/* 多音字：返回每个读音的 {py, 例词, 例句}（用户改过的优先），非多音字返回 null */
+/* 多音字的例句存进 Words.Sentences 时的格式：
+   按读音顺序（= PY_EX[c] 顺序）用「|」分隔，一列读音一句，例如
+   「一直到路的尽头|尽早让我知道结果。」；单音字仍是一整句，不加分隔符。
+   旧数据里存的是例词串（如「尽管」「行政、进行」），没有「|」时不按读音拆分，
+   卡片继续用本地覆盖 / 内置 PY_EX，直到从卡片改一次例句整体按新格式入库。 */
+const WIMP_MULTI_SEP = '|';
+function wordImpMultiSens(c, n){
+  const raw = ((wordImpOf(c)||{}).sen || '');
+  if(raw.indexOf(WIMP_MULTI_SEP) < 0) return null;
+  const a = raw.split(WIMP_MULTI_SEP).map(s=>s.trim());
+  return a.length === n ? a : null;
+}
+/* 多音字：返回每个读音的 {py, 例词, 例句}，非多音字返回 null
+   例句优先级：数据库 Words.Sentences 的对应读音槽 > 本地覆盖 > 内置 PY_EX；
+   例词仍是本地覆盖 > 内置 PY_EX。 */
 function polyReadings(c){
   if(!isMultiPinyin(c)) return null;
   const raw = PY_EX[c];
   if(!raw || raw.length < 2) return null;
   const ed = (charEdits[c] && charEdits[c].p) || {};
-  return raw.map(r=>{
+  const db = wordImpMultiSens(c, raw.length);
+  return raw.map((r, i)=>{
     const o = ed[r[0]] || {};
-    return { py:r[0], w:(o.w !== undefined ? o.w : r[1]), s:(o.s !== undefined ? o.s : r[2]) };
+    const local = o.s !== undefined ? o.s : r[2];
+    return { py:r[0], w:(o.w !== undefined ? o.w : r[1]),
+             s:(db && db[i] ? db[i] : local), db:!!db };
   });
+}
+/* 卡片上改某个读音的例句 → 把全部读音的例句拼好，一次 PUT 写回 Words.Sentences */
+function polyDbSentenceValue(rd, py, val){
+  return rd.map(r => (r.py === py ? val : (r.s || ''))).join(WIMP_MULTI_SEP);
+}
+/* 多音字详情里的一行说明：例句来自 Words.Sentences、最后更新时间、整列编辑入口 */
+function polyDbTipHTML(c, rd){
+  const d = wordImpOf(c) || {};
+  const fmt = wordImpMultiSens(c, rd.length);
+  return '<div style="font-size:11px;color:var(--sub);line-height:1.6;margin:2px 0 6px">' +
+    '📖 例句来自数据库 Words.Sentences' +
+    (fmt ? '（按读音顺序用 | 分隔）' : '（当前是旧例词串；在卡片上改一次例句即按读音入库）') +
+    (d.ts ? ' · 🕒 最后更新 ' + escapeHtml(d.ts) : '') +
+    ' <span style="color:var(--primary);cursor:pointer" onclick="event.stopPropagation();editWordImpSentence(' +
+      escapeHtml(wordImpJs(c)) + ')">✏️ 编辑整列</span></div>';
 }
 /* 多列展示：一列一个读音 */
 function polyColsHTML(c, list, opt){
@@ -5778,7 +5810,7 @@ function polyColsHTML(c, list, opt){
     h += '<div class="py-w">' + (r.w ? '<span class="txt">'+escapeHtml(r.w)+'</span>' : '<span class="py-none">例词暂无</span>') +
          (opt.edit ? '<span class="sd-edit" onclick="event.stopPropagation();editPyWord(this.dataset.c,this.dataset.p)" data-c="'+c+'" data-p="'+escapeHtml(r.py)+'" title="改这个读音的例词">✏️</span>' : '') +
          '</div>';
-    h += '<div class="py-s"' + (r.s ? ' onclick="event.stopPropagation();playTTS(this.dataset.t)" data-t="'+escapeHtml(r.s)+'"' : '') + '>' +
+    h += '<div class="py-s" title="例句来自数据库 Words.Sentences（按读音顺序用 | 分隔），点 ✏️ 改会写回数据库"' + (r.s ? ' onclick="event.stopPropagation();playTTS(this.dataset.t)" data-t="'+escapeHtml(r.s)+'"' : '') + '>' +
          (r.s ? '<span class="txt">'+escapeHtml(r.s)+'</span><span class="lc-spk">🔊</span>' : '<span class="py-none">例句暂无</span>') +
          (opt.edit ? '<span class="sd-edit" onclick="event.stopPropagation();editPySentence(this.dataset.c,this.dataset.p)" data-c="'+c+'" data-p="'+escapeHtml(r.py)+'" title="改这个读音的例句">✏️</span>' : '') +
          '</div>';
@@ -5795,11 +5827,17 @@ function editPyWord(c, py){
   });
 }
 function editPySentence(c, py){
-  const cur = (polyReadings(c)||[]).find(r=> r.py === py);
+  const rd = polyReadings(c)||[];
+  const cur = rd.find(r=> r.py === py);
   uiPrompt({ title:'「'+c+'」读 '+py+' 时的例句', value:(cur&&cur.s)||'', placeholder:'一句话，最好包含这个字',
     max:60, okText:'保存', check: v => (!v || v.indexOf(c) >= 0) ? null : ('句子里要有「'+c+'」这个字') }, v=>{
     if(!v){ toast('已取消'); return; }
-    setPyEdit(c, py, 's', v); toast(py+' 的例句已更新');
+    // 本地覆盖先落地：离线 / 写库失败时界面不丢内容，并立即重绘
+    setPyEdit(c, py, 's', v);
+    // 数据库 Words.Sentences 是例句的真正内容源：把全部读音的例句按「|」拼好后一次写回，
+    // 成功后 wordImpSave 会用 DB 行刷新快照并重绘（polyReadings 读 DB 槽位）。
+    if(rd.length) wordImpSave(c, undefined, undefined, polyDbSentenceValue(rd, py, v));
+    else toast(py+' 的例句已更新');
   });
 }
 function setPyEdit(c, py, key, val){
@@ -5833,8 +5871,9 @@ function learnCardHTML(q, opt){
     h += '<div class="lc-tip">答完这题，就能看到这个字和例句</div>';
   } else {
     const rd = polyReadings(c);
-    if(rd){                       // 多音字：每个读音一列，各有例词 / 例句
+    if(rd){                       // 多音字：每个读音一列，各有例词 / 例句（例句写回 Words.Sentences）
       h += '<div class="py-title">这个字有 '+rd.length+' 种读音：</div>' + polyColsHTML(c, rd, {edit:true});
+      h += '<div class="lc-tip">📖 例句来自数据库 Words.Sentences，改完直接保存到数据库</div>';
     } else {
       if(words.length) h += '<div class="lc-line" onclick="playTTS(\''+words[0]+'\')"><span class="lc-label">例词</span>'+mark(wordTxt)+'<span class="lc-spk">🔊</span>'+editBtn('editCharWord','✏️ 改')+'</div>';
       else h += aiRow('例词', 'editCharWord');
@@ -11536,6 +11575,8 @@ function impTagChars(id){
      xg = Words.RelatedWords（相关字）  idy = Words.RelatedIdioms（相关成语）
      sen = Words.Sentences（例句）      ts  = Words.LastUpdated（UI 本地时间）
    旧列名：Sentences 存成语（已改名 RelatedIdioms）、Examples 存例词/例句（已改名 Sentences）。
+   多音字的 sen 用「|」按读音顺序存多条例句（见 WIMP_MULTI_SEP / polyReadings），
+   每个读音卡片上的 ✏️ 只改自己那一槽，再整体 PUT 回数据库。
    优先级：启动时拉取 DB 全量 > localStorage 里的上次 DB 快照 > 内置 CHAR_IMP（离线保底）。
    编辑走 PUT /api/words/imp，直接写回 Words 表的这三列。 */
 const WORD_IMP_KEY = 'chineseSimpGame_wordImp_v2';
@@ -11646,6 +11687,7 @@ function __editWordImpForm(c, onlySentence){
     '<div style="font-size:11px;color:var(--sub);line-height:1.6">✏️ ' +
       (onlySentence ? '保存后直接写入数据库 Words.Sentences，学习模式的「例句」立即更新；清空即删除该行内容。'
                     : '保存后直接写入数据库 Words 表的 RelatedWords / RelatedIdioms / Sentences，清空即删除该行内容；所有设备打开这个字的详情都会看到新资料。') +
+      (isMultiPinyin(c) ? '<br>🔀 多音字：例句按读音顺序用「|」分隔多句，也可直接在读音卡片上改对应那一句。' : '') +
       (d.ts ? '<br>🕒 最后更新：' + escapeHtml(d.ts) + '（Words.LastUpdated，UI 本地时间）' : '') +
     '</div>';
   const m = $('wim-mask'); m.classList.add('show');
@@ -11902,8 +11944,9 @@ function charDetailHTML(c, o){
   }
   h += '<div class="sd-card">';
   const rd = polyReadings(c);
-  if(rd){                          // 多音字：分读音多列展示
+  if(rd){                          // 多音字：分读音多列展示，例句来自 Words.Sentences
     h += '<div class="py-title" style="margin-top:2px">这个字有 '+rd.length+' 种读音：</div>' + polyColsHTML(c, rd, {edit:true, hidePy:hidePy});
+    h += polyDbTipHTML(c, rd);
   } else {
     h += '<div class="lc-line"><span class="lc-label">例词</span>' +
        (ex ? escapeHtml(ex)+spk(ex.split(/[、,，]/)[0]) : '<span style="color:var(--sub)">（暂无）</span>') +
@@ -14083,7 +14126,7 @@ const DH_TABLES = [
   },
   {
     id: 'word_imp', name: '词库资料', icon: '📥', group: '字库与标签', ro: false,
-    desc: '数据库 Words 表的 RelatedWords（相关字）、RelatedIdioms（相关成语，原 Sentences 列）与 Sentences（例句，原 Examples 列）；双击单元格即可改，改动直接写回数据库。「最后更新」= Words.LastUpdated（UI 本地时间，插入或更新时自动记录）。',
+    desc: '数据库 Words 表的 RelatedWords（相关字）、RelatedIdioms（相关成语，原 Sentences 列）与 Sentences（例句，原 Examples 列）；双击单元格即可改，改动直接写回数据库。多音字的例句按读音顺序用「|」分隔（如「一直到路的尽头|尽早让我知道结果。」），学习/答题卡片上改某个读音的例句也会写回这一列。「最后更新」= Words.LastUpdated（UI 本地时间，插入或更新时自动记录）。',
     cols: [{ k: 'char', label: '字', edit: false }, { k: 'pinyin', label: '拼音', edit: false }, { k: 'word_id', label: '词库ID', edit: false },
            { k: 'xg', label: '相关字', edit: true }, { k: 'idy', label: '相关成语', edit: true },
            { k: 'sen', label: '例句', edit: true }, { k: 'ts', label: '最后更新', edit: false }],
