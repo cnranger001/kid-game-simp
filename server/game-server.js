@@ -134,22 +134,55 @@ async function initSchema(){
 
 const SEED_PATH = path.join(__dirname, 'data', 'study_history_seed.json');
 const shCount = async () => { const r = await db.prepare('SELECT COUNT(*) AS n FROM StudyHistory').get(); return r ? r.n : 0; };
+const WRITE_LIMIT_RE = /free tier|rows written|rate limit|quota|429|too many|limit exceeded|write limit/i;
+let seedImportAlert = null; // 最近一次种子导入的告警状态，暴露在 /api/health 便于核查
+
 async function shSeedIfEmpty(){
   try{
-    if(await shCount() > 0) return 0;
-    if(!fs.existsSync(SEED_PATH)) return 0;
+    if(await shCount() > 0){ seedImportAlert = { ran: false, reason: 'already-populated' }; return 0; }
+    if(!fs.existsSync(SEED_PATH)){ seedImportAlert = { ran: false, reason: 'seed-file-missing' }; return 0; }
     const arr = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
-    if(!Array.isArray(arr) || !arr.length) return 0;
+    if(!Array.isArray(arr) || !arr.length){ seedImportAlert = { ran: false, reason: 'seed-empty' }; return 0; }
     // 分批插入（D1 不支持交互式 BEGIN/COMMIT，且单条 SQL 有长度限制）
+    // 失败不再静默吞掉：逐批收集并即时告警，结束时汇总缺失条数与疑似写入限额
     const ins = db.prepare('INSERT OR IGNORE INTO StudyHistory(Id,KnowledgeType,KnowledgeId,StudyTime,NeedMoreRepetition,UserId,KnowledgeText) VALUES(?,?,?,?,?,?,?)');
+    const failures = [];
+    const started = now();
     for(let i = 0; i < arr.length; i += 100){
       const chunk = arr.slice(i, i + 100);
-      await Promise.all(chunk.map(r => ins.run(r[0], r[1], r[2], r[3], r[4], r[5], r[6] || '').catch(()=>{})));
+      const before = failures.length;
+      await Promise.all(chunk.map(async r => {
+        try { await ins.run(r[0], r[1], r[2], r[3], r[4], r[5], r[6] || ''); }
+        catch (e) { failures.push({ id: r[0], text: r[6] || '', error: e && e.message ? e.message : String(e) }); }
+      }));
+      if(failures.length > before){
+        const msg = failures[before].error;
+        console.error('⚠️ [SEED ALERT] StudyHistory 导入第 ' + (i / 100 + 1) + ' 批出现 ' + (failures.length - before) + ' 条写入失败（Id ' + chunk[0][0] + '~' + chunk[chunk.length - 1][0] + '）: ' + msg.slice(0, 300));
+      }
     }
     const n = await shCount();
-    console.log('  StudyHistory 已从附件导入 ' + n + ' 条历史记录');
+    const missing = arr.length - n;
+    const errCounts = {};
+    for(const f of failures){ const k = f.error.slice(0, 160); errCounts[k] = (errCounts[k] || 0) + 1; }
+    const topErrors = Object.entries(errCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([message, count]) => ({ count, message }));
+    const writeLimitSuspected = failures.some(f => WRITE_LIMIT_RE.test(f.error));
+    const ok = failures.length === 0 && missing === 0;
+    seedImportAlert = {
+      ran: true, ok, expected: arr.length, imported: n, missing,
+      insertErrors: failures.length, writeLimitSuspected, topErrors,
+      sampleFailedIds: failures.slice(0, 20).map(f => f.id),
+      started, finished: now()
+    };
+    if(ok){
+      console.log('  StudyHistory 已从附件导入 ' + n + ' 条历史记录（无失败）');
+    }else{
+      console.error('⚠️ [SEED ALERT] StudyHistory 导入不完整！expected=' + arr.length + ' imported=' + n + ' missing=' + missing + ' insertErrors=' + failures.length + (writeLimitSuspected ? ' [疑似 D1 免费额度写入限制]' : ''));
+      if(topErrors.length) console.error('  失败原因样本: ' + JSON.stringify(topErrors));
+      if(seedImportAlert.sampleFailedIds.length) console.error('  失败行 Id 样本: ' + seedImportAlert.sampleFailedIds.join(','));
+      console.error('  请核查 D1 写入额度并重试导入，避免学习数据缺失。');
+    }
     return n;
-  }catch(e){ console.error('StudyHistory 导入失败', e.message); return 0; }
+  }catch(e){ seedImportAlert = { ran: true, ok: false, fatalError: e && e.message ? e.message : String(e) }; console.error('⚠️ [SEED ALERT] StudyHistory 导入失败', e.message); return 0; }
 }
 
 /* 学习历史接口 ------------------------------------------------ */
@@ -432,7 +465,7 @@ const server = http.createServer(async (req, res) => {
   const p = u.pathname;
   try {
     // 健康检查
-    if (p === '/api/health' && req.method === 'GET') return sendJSON(res, 200, { ok: true, service: 'kid-game-backend', time: now(), studyHistory: await shCount(), backend });
+    if (p === '/api/health' && req.method === 'GET') return sendJSON(res, 200, { ok: true, service: 'kid-game-backend', time: now(), studyHistory: await shCount(), backend, seedImportAlert });
 
     // 学习历史
     if (p === '/api/study' || p === '/api/study/status' || p === '/api/study/recent' || p === '/api/study/history') return await handleStudy(req, res, u);
